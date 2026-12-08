@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://hemonet.example/schemas/hospital_request.schema.json",
+  "title": "HospitalRequest (create)",
+  "description": "Body for POST /requests",
+  "type": "object",
+  "required": ["hospital", "bloodGroup", "component", "quantity", "urgency"],
+  "additionalProperties": false,
+  "properties": {
+    "hospital": { "type": "string", "minLength": 1 },
+    "bloodGroup": { "enum": ["O_NEG", "O_POS", "A_NEG", "A_POS", "B_NEG", "B_POS", "AB_NEG", "AB_POS"] },
+    "component": { "enum": ["RED_CELLS", "PLATELETS", "PLASMA"] },
+    "quantity": { "type": "integer", "minimum": 1, "maximum": 50 },
+    "urgency": { "enum": ["ROUTINE", "URGENT", "CRITICAL"] }
+  }
+}

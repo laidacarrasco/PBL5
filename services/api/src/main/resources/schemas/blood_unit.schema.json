@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://hemonet.example/schemas/blood_unit.schema.json",
+  "title": "BloodUnit (create)",
+  "description": "Body for POST /units",
+  "type": "object",
+  "required": ["bloodGroup", "component", "donationDate", "expiryDate", "location"],
+  "additionalProperties": false,
+  "properties": {
+    "bloodGroup": { "enum": ["O_NEG", "O_POS", "A_NEG", "A_POS", "B_NEG", "B_POS", "AB_NEG", "AB_POS"] },
+    "component": { "enum": ["RED_CELLS", "PLATELETS", "PLASMA"] },
+    "donationDate": { "type": "string", "format": "date" },
+    "expiryDate": { "type": "string", "format": "date" },
+    "location": { "type": "string", "minLength": 1 }
+  }
+}

@@ -46,6 +46,13 @@
             <version>2.7.0</version>
         </dependency>
 
+        <!-- Validates request bodies against schemas/*.json (1.5.x is the line based on Jackson 2, like Boot 3) -->
+        <dependency>
+            <groupId>com.networknt</groupId>
+            <artifactId>json-schema-validator</artifactId>
+            <version>1.5.9</version>
+        </dependency>
+
         <!-- PostgreSQL in Docker, H2 in memory for local dev/tests -->
         <dependency>
             <groupId>org.postgresql</groupId>
