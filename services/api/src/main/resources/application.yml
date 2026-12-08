@@ -1,0 +1,32 @@
+server:
+  port: ${PORT:8080}
+
+hemonet:
+  # Name of this centre/hospital instance (one container per centre in docker-compose)
+  location: ${HEMONET_LOCATION:Gipuzkoa}
+
+spring:
+  application:
+    name: hemonet-api
+  # Default profile: in-memory H2, no Docker needed -> ./mvnw spring-boot:run
+  datasource:
+    url: jdbc:h2:mem:hemonet;DB_CLOSE_DELAY=-1
+    username: sa
+    password:
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+  h2:
+    console:
+      enabled: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html

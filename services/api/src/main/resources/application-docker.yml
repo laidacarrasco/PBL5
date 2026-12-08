@@ -1,0 +1,9 @@
+# Activated in docker-compose with SPRING_PROFILES_ACTIVE=docker
+spring:
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:db}:5432/${DB_NAME:hemonet}
+    username: ${DB_USER:hemonet}
+    password: ${DB_PASSWORD:hemonet}
+  h2:
+    console:
+      enabled: false
