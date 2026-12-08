@@ -8,6 +8,10 @@ hemonet:
 spring:
   application:
     name: hemonet-api
+  # Error messages always in English, whatever the language of the server or the client
+  web:
+    locale: en
+    locale-resolver: fixed
   # Default profile: in-memory H2, no Docker needed -> ./mvnw spring-boot:run
   datasource:
     url: jdbc:h2:mem:hemonet;DB_CLOSE_DELAY=-1
