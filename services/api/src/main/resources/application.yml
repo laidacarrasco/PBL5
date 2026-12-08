@@ -6,6 +6,9 @@ hemonet:
   location: ${HEMONET_LOCATION:Gipuzkoa}
   # Load demo data at startup, only if the database is empty
   demo-data: ${HEMONET_DEMO_DATA:true}
+  cors:
+    # Origins of the frontend (comma-separated)
+    allowed-origins: ${HEMONET_CORS_ORIGINS:http://localhost:5173,http://localhost:3000}
 
 spring:
   application:
