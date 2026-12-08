@@ -1,0 +1,3 @@
+# Overrides the main application.yml in tests: they start from an empty database
+hemonet:
+  demo-data: false

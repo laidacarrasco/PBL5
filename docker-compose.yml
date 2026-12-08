@@ -33,6 +33,8 @@ services:
     environment:
       SPRING_PROFILES_ACTIVE: docker
       HEMONET_LOCATION: Bizkaia
+      # Gipuzkoa already loads the demo data in the shared DB. Set to true when each centre has its own.
+      HEMONET_DEMO_DATA: "false"
       DB_NAME: hemonet
       DB_USER: ${DB_USER:-hemonet}
       DB_PASSWORD: ${DB_PASSWORD:-hemonet}
