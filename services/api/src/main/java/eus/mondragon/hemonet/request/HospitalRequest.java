@@ -2,6 +2,7 @@ package eus.mondragon.hemonet.request;
 
 import eus.mondragon.hemonet.common.BloodGroup;
 import eus.mondragon.hemonet.common.Component;
+import eus.mondragon.hemonet.common.ConflictException;
 import jakarta.persistence.*;
 import java.time.Instant;
 
@@ -50,6 +51,23 @@ public class HospitalRequest {
         this.component = component;
         this.quantity = quantity;
         this.urgency = urgency;
+    }
+
+    /** Assign, or reassign, the centre that serves the request. Not allowed once it is closed. */
+    public void assignTo(String centre) {
+        if (status == RequestStatus.DELIVERED || status == RequestStatus.CANCELLED) {
+            throw new ConflictException("Request " + id + " is " + status + " and can no longer be assigned");
+        }
+        assignedFrom = centre;
+        status = RequestStatus.ASSIGNED;
+    }
+
+    /** Close the request as delivered. Only a request that a centre is serving can be delivered. */
+    public void deliver() {
+        if (status != RequestStatus.ASSIGNED) {
+            throw new ConflictException("Request " + id + " is " + status + ", only ASSIGNED requests can be closed");
+        }
+        status = RequestStatus.DELIVERED;
     }
 
     public Long getId() { return id; }
