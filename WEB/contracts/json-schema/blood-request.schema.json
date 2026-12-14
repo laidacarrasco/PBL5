@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://hemonet.local/contracts/blood-request.schema.json",
+  "title": "Solicitud de sangre",
+  "description": "Cuerpo de POST /requests: un hospital pide unidades de un componente y grupo sanguíneo.",
+  "type": "object",
+  "required": ["hospital", "bloodGroup", "component", "quantity", "urgent"],
+  "additionalProperties": false,
+  "properties": {
+    "hospital": { "type": "string", "minLength": 2, "maxLength": 120 },
+    "bloodGroup": { "enum": ["O_NEG", "O_POS", "A_NEG", "A_POS", "B_NEG", "B_POS", "AB_NEG", "AB_POS"] },
+    "component": { "enum": ["HEMATIES", "PLAQUETAS", "PLASMA"] },
+    "quantity": { "type": "integer", "minimum": 1, "maximum": 50 },
+    "urgent": { "type": "boolean" }
+  }
+}

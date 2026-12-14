@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Contrato XML de GET /stock (cabecera Accept: application/xml) -->
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" elementFormDefault="qualified">
+
+  <xs:simpleType name="BloodGroup">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="O_NEG"/><xs:enumeration value="O_POS"/>
+      <xs:enumeration value="A_NEG"/><xs:enumeration value="A_POS"/>
+      <xs:enumeration value="B_NEG"/><xs:enumeration value="B_POS"/>
+      <xs:enumeration value="AB_NEG"/><xs:enumeration value="AB_POS"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="Component">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="HEMATIES"/><xs:enumeration value="PLAQUETAS"/><xs:enumeration value="PLASMA"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:element name="stock">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="centerId" type="xs:string"/>
+        <xs:element name="centerName" type="xs:string"/>
+        <xs:element name="items">
+          <xs:complexType>
+            <xs:sequence>
+              <xs:element name="item" minOccurs="0" maxOccurs="unbounded">
+                <xs:complexType>
+                  <xs:sequence>
+                    <xs:element name="bloodGroup" type="BloodGroup"/>
+                    <xs:element name="component" type="Component"/>
+                    <xs:element name="available" type="xs:nonNegativeInteger"/>
+                  </xs:sequence>
+                </xs:complexType>
+              </xs:element>
+            </xs:sequence>
+          </xs:complexType>
+        </xs:element>
+      </xs:sequence>
+    </xs:complexType>
+  </xs:element>
+</xs:schema>

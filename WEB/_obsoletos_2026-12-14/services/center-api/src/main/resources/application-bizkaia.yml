@@ -1,0 +1,7 @@
+# Centro de Bizkaia: misma aplicación, otro puerto y otra identidad
+server:
+  port: 8082
+hemonet:
+  center:
+    id: bizkaia
+    name: Centro de transfusión de Bizkaia

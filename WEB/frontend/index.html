@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HemoNet · Panel regional del Chemcyl</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27%3E%3Cpath d=%27M8 1C8 1 3 7 3 10a5 5 0 0 0 10 0C13 7 8 1 8 1z%27 fill=%27%23a61b29%27/%3E%3C/svg%3E">
+    <link rel="stylesheet" href="css/styles.css">
+    <script type="module" src="js/panel.js"></script>
+</head>
+<body>
+<header class="topbar">
+    <div class="topbar-inner">
+        <div class="brand"><strong>HemoNet</strong><span>Panel regional · Chemcyl · Castilla y León</span></div>
+        <nav class="tabs" aria-label="Pantallas">
+            <a href="index.html" aria-current="page">Panel regional (Chemcyl)</a>
+            <a href="solicitudes.html">Hospital</a>
+            <a href="centro.html">Centro de donación</a>
+            <span class="tab-disabled" aria-disabled="true" title="Pendiente de definir">Campañas</span>
+        </nav>
+    </div>
+</header>
+
+<main class="page">
+    <p class="notice">
+        <strong>Qué es real y qué no.</strong> La demanda de cada provincia es real: transfusiones de 2025 (F01)
+        repartidas por grupo con las donaciones de 2025 (F16). El <strong>stock es de ejemplo</strong>: no hay datos
+        públicos de stock. Los umbrales del semáforo son provisionales.
+    </p>
+
+    <div class="title-row">
+        <div>
+            <h1>¿Dónde va a faltar sangre?</h1>
+            <p class="muted">Días que cubre el stock de cada provincia al ritmo de su demanda media diaria. Se actualiza solo cada <span id="refresh-seconds"></span> s.</p>
+        </div>
+        <label class="field">Componente
+            <select id="component-select"></select>
+        </label>
+    </div>
+
+    <section class="kpis" aria-label="Resumen">
+        <div class="kpi"><div class="kpi-label" id="kpi-real-label"></div><div class="kpi-value" id="kpi-real"></div><div class="kpi-note" id="kpi-real-note"></div></div>
+        <div class="kpi"><div class="kpi-label">Combinaciones en rojo</div><div class="kpi-value danger" id="kpi-red"></div><div class="kpi-note" id="kpi-red-note"></div></div>
+        <div class="kpi"><div class="kpi-label">Grupo más ajustado</div><div class="kpi-value" id="kpi-group"></div><div class="kpi-note" id="kpi-group-note"></div></div>
+        <div class="kpi"><div class="kpi-label">Solicitudes pendientes</div><div class="kpi-value" id="kpi-pending"></div><div class="kpi-note" id="kpi-pending-note"></div></div>
+    </section>
+
+    <div class="row">
+        <section class="card grow" aria-labelledby="sem-title">
+            <div class="card-head">
+                <h2 id="sem-title">Semáforo de cobertura (días)</h2>
+                <div class="legend" id="legend"></div>
+            </div>
+            <div class="table-wrap">
+                <table class="coverage" id="coverage-table">
+                    <thead></thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+        </section>
+
+        <aside class="card side" aria-labelledby="alerts-title">
+            <h2 id="alerts-title">Avisos</h2>
+            <div id="alerts" class="alerts"></div>
+        </aside>
+    </div>
+
+    <div class="row">
+        <section class="card half" aria-labelledby="hist-title">
+            <div class="card-head">
+                <h2 id="hist-title">Demanda real por año</h2>
+                <label class="field inline">Ámbito
+                    <select id="scope-select"></select>
+                </label>
+            </div>
+            <p class="muted small" id="hist-subtitle"></p>
+            <svg class="chart" id="history-chart" role="img"></svg>
+        </section>
+
+        <section class="card half" aria-labelledby="pred-title">
+            <h2 id="pred-title">Predicción de las próximas semanas</h2>
+            <div class="placeholder">
+                <p><strong>Pendiente de la parte de IA.</strong></p>
+                <p class="muted">Aquí irá la demanda prevista por provincia y grupo frente al stock. Falta saber qué predice el modelo (día o semana, provincia, grupo y componente) y en qué formato.</p>
+            </div>
+        </section>
+    </div>
+</main>
+</body>
+</html>

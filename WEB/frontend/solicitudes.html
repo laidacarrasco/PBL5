@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HemoNet · Hospital</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27%3E%3Cpath d=%27M8 1C8 1 3 7 3 10a5 5 0 0 0 10 0C13 7 8 1 8 1z%27 fill=%27%23a61b29%27/%3E%3C/svg%3E">
+    <link rel="stylesheet" href="css/styles.css">
+    <script type="module" src="js/solicitudes.js"></script>
+</head>
+<body>
+<header class="topbar">
+    <div class="topbar-inner">
+        <div class="brand"><strong>HemoNet</strong><span>Hospital · Castilla y León</span></div>
+        <nav class="tabs" aria-label="Pantallas">
+            <a href="index.html">Panel regional (Chemcyl)</a>
+            <a href="solicitudes.html" aria-current="page">Hospital</a>
+            <a href="centro.html">Centro de donación</a>
+            <span class="tab-disabled" aria-disabled="true" title="Pendiente de definir">Campañas</span>
+        </nav>
+    </div>
+</header>
+
+<main class="page">
+    <div class="title-row">
+        <div>
+            <h1>Pedir sangre</h1>
+            <p class="muted">La solicitud llega al centro de donación de la provincia del hospital, que es quien la acepta.</p>
+        </div>
+        <label class="field">Hospital
+            <select id="hospital-select"></select>
+        </label>
+    </div>
+
+    <div class="row">
+        <section class="card side" aria-labelledby="form-title">
+            <h2 id="form-title">Nueva solicitud</h2>
+            <form id="request-form" class="form" novalidate>
+                <div class="form-row">
+                    <label class="field">Grupo
+                        <select name="bloodGroup" id="group-select"></select>
+                    </label>
+                    <label class="field">Componente
+                        <select name="component" id="component-select"></select>
+                    </label>
+                </div>
+                <div class="form-row">
+                    <label class="field">Unidades
+                        <input name="quantity" type="number" min="1" max="50" value="1" required>
+                    </label>
+                    <label class="check">
+                        <input name="urgent" type="checkbox"> Urgente
+                    </label>
+                </div>
+                <button type="submit" class="btn-primary">Enviar solicitud</button>
+                <p class="form-msg" id="form-msg" role="status"></p>
+            </form>
+        </section>
+
+        <section class="card grow" aria-labelledby="list-title">
+            <div class="card-head">
+                <h2 id="list-title">Solicitudes de este hospital</h2>
+                <button type="button" class="btn-secondary" id="refresh-btn">Actualizar</button>
+            </div>
+            <div class="table-wrap">
+                <table class="list" id="requests-table">
+                    <thead>
+                    <tr><th scope="col">#</th><th scope="col">Grupo</th><th scope="col">Componente</th><th scope="col">Unidades</th><th scope="col">Urgente</th><th scope="col">Estado</th><th scope="col">Fecha</th></tr>
+                    </thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+        </section>
+    </div>
+</main>
+</body>
+</html>

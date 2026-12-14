@@ -1,0 +1,7 @@
+# Centro de Gipuzkoa (nombres tomados del diagrama de arquitectura)
+server:
+  port: 8081
+hemonet:
+  center:
+    id: gipuzkoa
+    name: Centro de transfusión de Gipuzkoa
