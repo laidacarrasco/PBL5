@@ -1,0 +1,830 @@
+[
+    {
+        "id": "hemonet_tab",
+        "type": "tab",
+        "label": "HemoNet ESB",
+        "info": "Registry, discovery, orquestacion y proxy de los 9 bancos de sangre de Castilla y Leon.\nVer README.md de esta carpeta."
+    },
+    {
+        "id": "hn_c_reg",
+        "type": "comment",
+        "z": "hemonet_tab",
+        "x": 330,
+        "y": 40,
+        "name": "1. Registry y discovery: cada banco se registra al arrancar y cada 30 s (latido)",
+        "info": ""
+    },
+    {
+        "id": "hn_reg_post_in",
+        "type": "http in",
+        "z": "hemonet_tab",
+        "x": 140,
+        "y": 80,
+        "name": "",
+        "url": "/registry",
+        "method": "post",
+        "upload": false,
+        "swaggerDoc": "",
+        "wires": [
+            [
+                "hn_reg_post_fn"
+            ]
+        ]
+    },
+    {
+        "id": "hn_reg_post_fn",
+        "type": "function",
+        "z": "hemonet_tab",
+        "x": 360,
+        "y": 80,
+        "name": "registrar centro",
+        "func": "// Cuerpo: { id, name, province, url }. Lo envia cada center-api (RegistryClient.java).\nconst b = msg.payload || {};\nconst missing = ['id', 'name', 'province', 'url'].filter((k) => typeof b[k] !== 'string' || b[k].trim() === '');\nif (missing.length) {\n    msg.statusCode = 400;\n    msg.payload = { error: 'Faltan campos en el registro', details: missing };\n    return msg;\n}\nconst registry = flow.get('registry') || {};\nconst isNew = !registry[b.id];\nregistry[b.id] = {\n    id: b.id, name: b.name, province: b.province,\n    url: b.url.replace(/\\/$/, ''),\n    registeredAt: isNew ? new Date().toISOString() : registry[b.id].registeredAt,\n    lastSeen: new Date().toISOString(),\n};\nflow.set('registry', registry);\nif (isNew) node.log(`Centro registrado: ${b.id} -> ${b.url}`);\nnode.status({ fill: 'green', shape: 'dot', text: `${Object.keys(registry).length} centros` });\nmsg.statusCode = isNew ? 201 : 200;\nmsg.payload = registry[b.id];\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "wires": [
+            [
+                "hn_reg_resp"
+            ]
+        ]
+    },
+    {
+        "id": "hn_reg_get_in",
+        "type": "http in",
+        "z": "hemonet_tab",
+        "x": 140,
+        "y": 120,
+        "name": "",
+        "url": "/registry",
+        "method": "get",
+        "upload": false,
+        "swaggerDoc": "",
+        "wires": [
+            [
+                "hn_reg_get_fn"
+            ]
+        ]
+    },
+    {
+        "id": "hn_reg_get_fn",
+        "type": "function",
+        "z": "hemonet_tab",
+        "x": 380,
+        "y": 120,
+        "name": "listar centros (discovery)",
+        "func": "const ALIVE_MS = 90000; // un centro sin latido en 90 s se da por caido\nconst now = Date.now();\nmsg.payload = Object.values(flow.get('registry') || {})\n    .map((c) => ({ ...c, online: now - Date.parse(c.lastSeen) < ALIVE_MS }))\n    .sort((a, b) => a.id.localeCompare(b.id));\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "wires": [
+            [
+                "hn_reg_resp"
+            ]
+        ]
+    },
+    {
+        "id": "hn_reg_del_in",
+        "type": "http in",
+        "z": "hemonet_tab",
+        "x": 150,
+        "y": 160,
+        "name": "",
+        "url": "/registry/:id",
+        "method": "delete",
+        "upload": false,
+        "swaggerDoc": "",
+        "wires": [
+            [
+                "hn_reg_del_fn"
+            ]
+        ]
+    },
+    {
+        "id": "hn_reg_del_fn",
+        "type": "function",
+        "z": "hemonet_tab",
+        "x": 370,
+        "y": 160,
+        "name": "dar de baja centro",
+        "func": "const registry = flow.get('registry') || {};\nconst id = msg.req.params.id;\nif (!registry[id]) {\n    msg.statusCode = 404;\n    msg.payload = { error: `El centro ${id} no esta registrado` };\n    return msg;\n}\ndelete registry[id];\nflow.set('registry', registry);\nnode.log(`Centro dado de baja: ${id}`);\nmsg.statusCode = 204;\nmsg.payload = '';\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "wires": [
+            [
+                "hn_reg_resp"
+            ]
+        ]
+    },
+    {
+        "id": "hn_reg_resp",
+        "type": "http response",
+        "z": "hemonet_tab",
+        "x": 620,
+        "y": 120,
+        "name": "",
+        "statusCode": "",
+        "headers": {},
+        "wires": []
+    },
+    {
+        "id": "hn_c_orq",
+        "type": "comment",
+        "z": "hemonet_tab",
+        "x": 340,
+        "y": 220,
+        "name": "2. Orquestacion: una peticion del panel -> todos los centros vivos -> una respuesta",
+        "info": ""
+    },
+    {
+        "id": "hn_cov_in",
+        "type": "http in",
+        "z": "hemonet_tab",
+        "x": 150,
+        "y": 260,
+        "name": "",
+        "url": "/api/coverage",
+        "method": "get",
+        "upload": false,
+        "swaggerDoc": "",
+        "wires": [
+            [
+                "hn_cov_fan"
+            ]
+        ]
+    },
+    {
+        "id": "hn_cov_fan",
+        "type": "function",
+        "z": "hemonet_tab",
+        "x": 370,
+        "y": 260,
+        "name": "repartir a los centros",
+        "func": "const ALIVE_MS = 90000; // un centro sin latido en 90 s se da por caido\nconst now = Date.now();\nconst centers = Object.values(flow.get('registry') || {})\n    .filter((c) => now - Date.parse(c.lastSeen) < ALIVE_MS)\n    .sort((a, b) => a.id.localeCompare(b.id));\nif (centers.length === 0) {\n    msg.statusCode = 503;\n    msg.payload = { error: 'No hay ningun banco de sangre registrado en Node-RED' };\n    return [null, msg];\n}\nconst path = '/coverage';\n// Un mensaje por centro. msg.parts permite que el nodo join los vuelva a juntar.\ncenters.forEach((c, i) => {\n    node.send([{\n        req: msg.req, res: msg.res, center: c,\n        url: c.url + path, method: 'GET', requestTimeout: 4000,\n        headers: { Accept: 'application/json' },\n        parts: { id: msg._msgid, index: i, count: centers.length, type: 'array' },\n    }, null]);\n});\nreturn null;",
+        "outputs": 2,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "wires": [
+            [
+                "hn_cov_http"
+            ],
+            [
+                "hn_agg_resp"
+            ]
+        ]
+    },
+    {
+        "id": "hn_cov_http",
+        "type": "http request",
+        "z": "hemonet_tab",
+        "x": 590,
+        "y": 260,
+        "name": "GET /coverage",
+        "method": "use",
+        "ret": "obj",
+        "paytoqs": "ignore",
+        "url": "",
+        "tls": "",
+        "persist": false,
+        "proxy": "",
+        "insecureHTTPParser": false,
+        "authType": "",
+        "senderr": false,
+        "headers": [],
+        "wires": [
+            [
+                "hn_cov_wrap"
+            ]
+        ]
+    },
+    {
+        "id": "hn_cov_wrap",
+        "type": "function",
+        "z": "hemonet_tab",
+        "x": 780,
+        "y": 260,
+        "name": "anotar centro",
+        "func": "// Guarda en el payload de que centro es la respuesta y si fue bien: el join solo conserva los payloads.\nconst ok = typeof msg.statusCode === 'number' && msg.statusCode >= 200 && msg.statusCode < 300;\nmsg.payload = {\n    center: msg.center, ok,\n    data: ok ? msg.payload : null,\n    error: ok ? null : `El centro no responde (${msg.statusCode ?? 'sin respuesta'})`,\n};\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "wires": [
+            [
+                "hn_cov_join"
+            ]
+        ]
+    },
+    {
+        "id": "hn_cov_join",
+        "type": "join",
+        "z": "hemonet_tab",
+        "x": 950,
+        "y": 260,
+        "name": "juntar",
+        "mode": "auto",
+        "build": "array",
+        "property": "payload",
+        "propertyType": "msg",
+        "key": "topic",
+        "joiner": "\\n",
+        "joinerType": "str",
+        "accumulate": false,
+        "timeout": "",
+        "count": "",
+        "reduceRight": false,
+        "reduceExp": "",
+        "reduceInit": "",
+        "reduceInitType": "",
+        "reduceFixup": "",
+        "wires": [
+            [
+                "hn_cov_agg"
+            ]
+        ]
+    },
+    {
+        "id": "hn_cov_agg",
+        "type": "function",
+        "z": "hemonet_tab",
+        "x": 1120,
+        "y": 260,
+        "name": "cobertura regional",
+        "func": "msg.payload = {\n    generatedAt: new Date().toISOString(),\n    via: 'node-red',\n    centers: msg.payload.map((r) => ({\n        id: r.center.id, name: r.center.name, province: r.center.province,\n        online: r.ok, coverage: r.data, error: r.error,\n    })),\n};\nmsg.statusCode = 200;\nmsg.headers = { 'Content-Type': 'application/json' };\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "wires": [
+            [
+                "hn_agg_resp"
+            ]
+        ]
+    },
+    {
+        "id": "hn_req_in",
+        "type": "http in",
+        "z": "hemonet_tab",
+        "x": 150,
+        "y": 320,
+        "name": "",
+        "url": "/api/requests",
+        "method": "get",
+        "upload": false,
+        "swaggerDoc": "",
+        "wires": [
+            [
+                "hn_req_fan"
+            ]
+        ]
+    },
+    {
+        "id": "hn_req_fan",
+        "type": "function",
+        "z": "hemonet_tab",
+        "x": 370,
+        "y": 320,
+        "name": "repartir a los centros",
+        "func": "const ALIVE_MS = 90000; // un centro sin latido en 90 s se da por caido\nconst now = Date.now();\nconst centers = Object.values(flow.get('registry') || {})\n    .filter((c) => now - Date.parse(c.lastSeen) < ALIVE_MS)\n    .sort((a, b) => a.id.localeCompare(b.id));\nif (centers.length === 0) {\n    msg.statusCode = 503;\n    msg.payload = { error: 'No hay ningun banco de sangre registrado en Node-RED' };\n    return [null, msg];\n}\nconst path = msg.req.query.status ? '/requests?status=' + encodeURIComponent(msg.req.query.status) : '/requests';\n// Un mensaje por centro. msg.parts permite que el nodo join los vuelva a juntar.\ncenters.forEach((c, i) => {\n    node.send([{\n        req: msg.req, res: msg.res, center: c,\n        url: c.url + path, method: 'GET', requestTimeout: 4000,\n        headers: { Accept: 'application/json' },\n        parts: { id: msg._msgid, index: i, count: centers.length, type: 'array' },\n    }, null]);\n});\nreturn null;",
+        "outputs": 2,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "wires": [
+            [
+                "hn_req_http"
+            ],
+            [
+                "hn_agg_resp"
+            ]
+        ]
+    },
+    {
+        "id": "hn_req_http",
+        "type": "http request",
+        "z": "hemonet_tab",
+        "x": 590,
+        "y": 320,
+        "name": "GET /requests",
+        "method": "use",
+        "ret": "obj",
+        "paytoqs": "ignore",
+        "url": "",
+        "tls": "",
+        "persist": false,
+        "proxy": "",
+        "insecureHTTPParser": false,
+        "authType": "",
+        "senderr": false,
+        "headers": [],
+        "wires": [
+            [
+                "hn_req_wrap"
+            ]
+        ]
+    },
+    {
+        "id": "hn_req_wrap",
+        "type": "function",
+        "z": "hemonet_tab",
+        "x": 780,
+        "y": 320,
+        "name": "anotar centro",
+        "func": "// Guarda en el payload de que centro es la respuesta y si fue bien: el join solo conserva los payloads.\nconst ok = typeof msg.statusCode === 'number' && msg.statusCode >= 200 && msg.statusCode < 300;\nmsg.payload = {\n    center: msg.center, ok,\n    data: ok ? msg.payload : null,\n    error: ok ? null : `El centro no responde (${msg.statusCode ?? 'sin respuesta'})`,\n};\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "wires": [
+            [
+                "hn_req_join"
+            ]
+        ]
+    },
+    {
+        "id": "hn_req_join",
+        "type": "join",
+        "z": "hemonet_tab",
+        "x": 950,
+        "y": 320,
+        "name": "juntar",
+        "mode": "auto",
+        "build": "array",
+        "property": "payload",
+        "propertyType": "msg",
+        "key": "topic",
+        "joiner": "\\n",
+        "joinerType": "str",
+        "accumulate": false,
+        "timeout": "",
+        "count": "",
+        "reduceRight": false,
+        "reduceExp": "",
+        "reduceInit": "",
+        "reduceInitType": "",
+        "reduceFixup": "",
+        "wires": [
+            [
+                "hn_req_agg"
+            ]
+        ]
+    },
+    {
+        "id": "hn_req_agg",
+        "type": "function",
+        "z": "hemonet_tab",
+        "x": 1130,
+        "y": 320,
+        "name": "solicitudes de la region",
+        "func": "// Una sola lista con todas las solicitudes, de la mas reciente a la mas antigua.\nconst requests = msg.payload.filter((r) => r.ok).flatMap((r) =>\n    r.data.map((x) => ({ ...x, province: { id: r.center.id, name: r.center.province } })));\nrequests.sort((a, b) => b.createdAt.localeCompare(a.createdAt));\nmsg.payload = {\n    generatedAt: new Date().toISOString(),\n    via: 'node-red',\n    unavailable: msg.payload.filter((r) => !r.ok).map((r) => r.center.id),\n    requests,\n};\nmsg.statusCode = 200;\nmsg.headers = { 'Content-Type': 'application/json' };\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "wires": [
+            [
+                "hn_agg_resp"
+            ]
+        ]
+    },
+    {
+        "id": "hn_c_xml",
+        "type": "comment",
+        "z": "hemonet_tab",
+        "x": 380,
+        "y": 370,
+        "name": "Traduccion de formato: los centros responden en XML (stock.xsd) y Node-RED lo devuelve en JSON",
+        "info": ""
+    },
+    {
+        "id": "hn_stk_in",
+        "type": "http in",
+        "z": "hemonet_tab",
+        "x": 140,
+        "y": 400,
+        "name": "",
+        "url": "/api/stock",
+        "method": "get",
+        "upload": false,
+        "swaggerDoc": "",
+        "wires": [
+            [
+                "hn_stk_fan"
+            ]
+        ]
+    },
+    {
+        "id": "hn_stk_fan",
+        "type": "function",
+        "z": "hemonet_tab",
+        "x": 370,
+        "y": 400,
+        "name": "repartir a los centros (XML)",
+        "func": "const ALIVE_MS = 90000; // un centro sin latido en 90 s se da por caido\nconst now = Date.now();\nconst centers = Object.values(flow.get('registry') || {})\n    .filter((c) => now - Date.parse(c.lastSeen) < ALIVE_MS)\n    .sort((a, b) => a.id.localeCompare(b.id));\nif (centers.length === 0) {\n    msg.statusCode = 503;\n    msg.payload = { error: 'No hay ningun banco de sangre registrado en Node-RED' };\n    return [null, msg];\n}\nconst path = '/stock';\n// Un mensaje por centro. msg.parts permite que el nodo join los vuelva a juntar.\ncenters.forEach((c, i) => {\n    node.send([{\n        req: msg.req, res: msg.res, center: c,\n        url: c.url + path, method: 'GET', requestTimeout: 4000,\n        headers: { Accept: 'application/xml' },\n        options: { explicitArray: false },\n        parts: { id: msg._msgid, index: i, count: centers.length, type: 'array' },\n    }, null]);\n});\nreturn null;",
+        "outputs": 2,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "wires": [
+            [
+                "hn_stk_http"
+            ],
+            [
+                "hn_agg_resp"
+            ]
+        ]
+    },
+    {
+        "id": "hn_stk_http",
+        "type": "http request",
+        "z": "hemonet_tab",
+        "x": 600,
+        "y": 400,
+        "name": "GET /stock (XML)",
+        "method": "use",
+        "ret": "txt",
+        "paytoqs": "ignore",
+        "url": "",
+        "tls": "",
+        "persist": false,
+        "proxy": "",
+        "insecureHTTPParser": false,
+        "authType": "",
+        "senderr": false,
+        "headers": [],
+        "wires": [
+            [
+                "hn_stk_sw"
+            ]
+        ]
+    },
+    {
+        "id": "hn_stk_sw",
+        "type": "switch",
+        "z": "hemonet_tab",
+        "x": 760,
+        "y": 400,
+        "name": "¿200?",
+        "property": "statusCode",
+        "propertyType": "msg",
+        "rules": [
+            {
+                "t": "eq",
+                "v": "200",
+                "vt": "num"
+            },
+            {
+                "t": "else"
+            }
+        ],
+        "checkall": "false",
+        "repair": false,
+        "outputs": 2,
+        "wires": [
+            [
+                "hn_stk_xml"
+            ],
+            [
+                "hn_stk_wrap"
+            ]
+        ]
+    },
+    {
+        "id": "hn_stk_xml",
+        "type": "xml",
+        "z": "hemonet_tab",
+        "x": 880,
+        "y": 380,
+        "name": "XML -> objeto",
+        "property": "payload",
+        "attr": "",
+        "chr": "",
+        "wires": [
+            [
+                "hn_stk_wrap"
+            ]
+        ]
+    },
+    {
+        "id": "hn_stk_wrap",
+        "type": "function",
+        "z": "hemonet_tab",
+        "x": 1020,
+        "y": 400,
+        "name": "anotar centro",
+        "func": "// Guarda en el payload de que centro es la respuesta y si fue bien: el join solo conserva los payloads.\nconst ok = typeof msg.statusCode === 'number' && msg.statusCode >= 200 && msg.statusCode < 300;\nmsg.payload = {\n    center: msg.center, ok,\n    data: ok ? msg.payload : null,\n    error: ok ? null : `El centro no responde (${msg.statusCode ?? 'sin respuesta'})`,\n};\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "wires": [
+            [
+                "hn_stk_join"
+            ]
+        ]
+    },
+    {
+        "id": "hn_stk_join",
+        "type": "join",
+        "z": "hemonet_tab",
+        "x": 1170,
+        "y": 400,
+        "name": "juntar",
+        "mode": "auto",
+        "build": "array",
+        "property": "payload",
+        "propertyType": "msg",
+        "key": "topic",
+        "joiner": "\\n",
+        "joinerType": "str",
+        "accumulate": false,
+        "timeout": "",
+        "count": "",
+        "reduceRight": false,
+        "reduceExp": "",
+        "reduceInit": "",
+        "reduceInitType": "",
+        "reduceFixup": "",
+        "wires": [
+            [
+                "hn_stk_agg"
+            ]
+        ]
+    },
+    {
+        "id": "hn_stk_agg",
+        "type": "function",
+        "z": "hemonet_tab",
+        "x": 1330,
+        "y": 400,
+        "name": "stock regional (JSON)",
+        "func": "// El XML convertido trae todo como texto: se pasa a numeros y a una lista plana.\nconst asList = (v) => (v == null ? [] : Array.isArray(v) ? v : [v]);\nmsg.payload = {\n    generatedAt: new Date().toISOString(),\n    via: 'node-red',\n    sourceFormat: 'application/xml (contracts/xsd/stock.xsd)',\n    centers: msg.payload.map((r) => ({\n        id: r.center.id, province: r.center.province, online: r.ok, error: r.error,\n        items: r.ok ? asList(r.data.stock.items && r.data.stock.items.item).map((i) => ({\n            bloodGroup: i.bloodGroup, component: i.component, available: Number(i.available),\n        })) : [],\n    })),\n};\nmsg.statusCode = 200;\nmsg.headers = { 'Content-Type': 'application/json' };\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "wires": [
+            [
+                "hn_agg_resp"
+            ]
+        ]
+    },
+    {
+        "id": "hn_agg_resp",
+        "type": "http response",
+        "z": "hemonet_tab",
+        "x": 1340,
+        "y": 300,
+        "name": "",
+        "statusCode": "",
+        "headers": {},
+        "wires": []
+    },
+    {
+        "id": "hn_c_proxy",
+        "type": "comment",
+        "z": "hemonet_tab",
+        "x": 400,
+        "y": 480,
+        "name": "3. Proxy: la web habla con /api/centers/{provincia}/... y Node-RED busca la URL del centro en el registry",
+        "info": ""
+    },
+    {
+        "id": "hn_px_get_req",
+        "type": "http in",
+        "z": "hemonet_tab",
+        "x": 190,
+        "y": 520,
+        "name": "",
+        "url": "/api/centers/:id/requests",
+        "method": "get",
+        "upload": false,
+        "swaggerDoc": "",
+        "wires": [
+            [
+                "hn_px_route"
+            ]
+        ]
+    },
+    {
+        "id": "hn_px_post_req",
+        "type": "http in",
+        "z": "hemonet_tab",
+        "x": 190,
+        "y": 560,
+        "name": "",
+        "url": "/api/centers/:id/requests",
+        "method": "post",
+        "upload": false,
+        "swaggerDoc": "",
+        "wires": [
+            [
+                "hn_px_route"
+            ]
+        ]
+    },
+    {
+        "id": "hn_px_put_st",
+        "type": "http in",
+        "z": "hemonet_tab",
+        "x": 190,
+        "y": 600,
+        "name": "",
+        "url": "/api/centers/:id/requests/:rid/status",
+        "method": "put",
+        "upload": false,
+        "swaggerDoc": "",
+        "wires": [
+            [
+                "hn_px_route"
+            ]
+        ]
+    },
+    {
+        "id": "hn_px_del_req",
+        "type": "http in",
+        "z": "hemonet_tab",
+        "x": 190,
+        "y": 640,
+        "name": "",
+        "url": "/api/centers/:id/requests/:rid",
+        "method": "delete",
+        "upload": false,
+        "swaggerDoc": "",
+        "wires": [
+            [
+                "hn_px_route"
+            ]
+        ]
+    },
+    {
+        "id": "hn_px_get_cov",
+        "type": "http in",
+        "z": "hemonet_tab",
+        "x": 190,
+        "y": 680,
+        "name": "",
+        "url": "/api/centers/:id/coverage",
+        "method": "get",
+        "upload": false,
+        "swaggerDoc": "",
+        "wires": [
+            [
+                "hn_px_route"
+            ]
+        ]
+    },
+    {
+        "id": "hn_px_route",
+        "type": "function",
+        "z": "hemonet_tab",
+        "x": 470,
+        "y": 600,
+        "name": "buscar centro en el registry",
+        "func": "const c = (flow.get('registry') || {})[msg.req.params.id];\nif (!c) {\n    msg.statusCode = 404;\n    msg.payload = { error: `El banco de sangre '${msg.req.params.id}' no esta registrado en Node-RED` };\n    return [null, msg];\n}\n// /api/centers/zamora/requests?status=PENDING -> http://bank-zamora:8080/requests?status=PENDING\nconst path = msg.req.path.replace(/^\\/api\\/centers\\/[^/]+/, '');\nconst q = msg.req.originalUrl.indexOf('?');\nconst out = {\n    req: msg.req, res: msg.res,\n    url: c.url + path + (q >= 0 ? msg.req.originalUrl.slice(q) : ''),\n    method: msg.req.method, requestTimeout: 5000,\n    headers: { Accept: 'application/json', 'Content-Type': 'application/json' },\n};\nif (msg.req.method === 'POST' || msg.req.method === 'PUT') out.payload = msg.payload;\nreturn [out, null];",
+        "outputs": 2,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "wires": [
+            [
+                "hn_px_http"
+            ],
+            [
+                "hn_px_resp"
+            ]
+        ]
+    },
+    {
+        "id": "hn_px_http",
+        "type": "http request",
+        "z": "hemonet_tab",
+        "x": 700,
+        "y": 600,
+        "name": "llamar al centro",
+        "method": "use",
+        "ret": "obj",
+        "paytoqs": "ignore",
+        "url": "",
+        "tls": "",
+        "persist": false,
+        "proxy": "",
+        "insecureHTTPParser": false,
+        "authType": "",
+        "senderr": false,
+        "headers": [],
+        "wires": [
+            [
+                "hn_px_back"
+            ]
+        ]
+    },
+    {
+        "id": "hn_px_back",
+        "type": "function",
+        "z": "hemonet_tab",
+        "x": 890,
+        "y": 600,
+        "name": "devolver respuesta",
+        "func": "// Se devuelve el codigo y el cuerpo del centro tal cual (201, 400, 404, 409...).\nif (typeof msg.statusCode !== 'number') {\n    msg.statusCode = 502;\n    msg.payload = { error: 'El banco de sangre no responde' };\n}\nmsg.headers = msg.statusCode === 204 ? {} : { 'Content-Type': 'application/json' };\nif (msg.statusCode === 204) msg.payload = '';\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "wires": [
+            [
+                "hn_px_resp"
+            ]
+        ]
+    },
+    {
+        "id": "hn_px_resp",
+        "type": "http response",
+        "z": "hemonet_tab",
+        "x": 1080,
+        "y": 600,
+        "name": "",
+        "statusCode": "",
+        "headers": {},
+        "wires": []
+    },
+    {
+        "id": "hn_c_catch",
+        "type": "comment",
+        "z": "hemonet_tab",
+        "x": 420,
+        "y": 760,
+        "name": "Errores de conexion con un centro: se convierten en respuesta para no dejar la peticion colgada",
+        "info": ""
+    },
+    {
+        "id": "hn_catch_http",
+        "type": "catch",
+        "z": "hemonet_tab",
+        "x": 140,
+        "y": 800,
+        "name": "centro caido",
+        "scope": [
+            "hn_cov_http",
+            "hn_req_http",
+            "hn_stk_http",
+            "hn_px_http"
+        ],
+        "uncaught": false,
+        "wires": [
+            [
+                "hn_catch_fn"
+            ]
+        ]
+    },
+    {
+        "id": "hn_catch_fn",
+        "type": "function",
+        "z": "hemonet_tab",
+        "x": 330,
+        "y": 800,
+        "name": "a quien va",
+        "func": "// El nodo http request ya envia el mensaje con el error en msg.statusCode;\n// este catch solo deja constancia en el log de Node-RED.\nnode.warn(`Centro sin respuesta: ${msg.url} (${msg.error && msg.error.message})`);\nreturn null;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "wires": [
+            []
+        ]
+    }
+]

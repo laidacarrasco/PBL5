@@ -1,0 +1,246 @@
+# HemoNet: parte web.
+# Un banco de sangre (API) por provincia de Castilla y León + PostgreSQL + la web.
+# Arrancar:  docker compose up -d --build
+# Parar:     docker compose down        (añade -v para borrar también los datos)
+# Node-RED (ESB) en http://localhost:1880: registry, discovery, orquestación y proxy de los 9 bancos.
+# La simulación de SO solo arranca con el perfil «simulacion»: docker compose --profile simulacion up -d --build
+# Más adelante se añadirá aquí Forecast (IA).
+
+name: hemonet
+
+x-bank-env: &bank-env
+  SPRING_PROFILES_ACTIVE: postgres,demo
+  SERVER_PORT: "8080"
+  DB_USER: ${DB_USER:-hemonet}
+  DB_PASSWORD: ${DB_PASSWORD:-hemonet}
+  HEMONET_ALLOWED_ORIGINS: http://localhost:5500,http://127.0.0.1:5500
+  # Cada banco se registra en Node-RED al arrancar y cada 30 s (registry + discovery)
+  HEMONET_REGISTRY_URL: http://nodered:1880
+  # 9 JVM a la vez: se limita la memoria de cada una
+  JAVA_TOOL_OPTIONS: -Xmx192m -Xss512k -XX:+UseSerialGC -XX:TieredStopAtLevel=1
+
+x-bank-common: &bank-common
+  restart: unless-stopped
+
+services:
+
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${DB_USER:-hemonet}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-hemonet}
+      POSTGRES_DB: hemonet
+    volumes:
+      - pgdata-cyl:/var/lib/postgresql/data
+      - ./infra/postgres/init-databases.sql:/docker-entrypoint-initdb.d/01-init-databases.sql:ro
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d hemonet"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  bank-avila:
+    build:
+      context: .
+      dockerfile: services/center-api/Dockerfile
+    image: hemonet/center-api:dev
+    <<: *bank-common
+    environment:
+      <<: *bank-env
+      HEMONET_CENTER_ID: avila
+      HEMONET_CENTER_URL: http://bank-avila:8080
+      HEMONET_CENTER_NAME: Banco de sangre de Ávila
+      HEMONET_CENTER_PROVINCE: Ávila
+      DB_URL: jdbc:postgresql://postgres:5432/bank_avila
+    ports:
+      - "8101:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  bank-burgos:
+    image: hemonet/center-api:dev
+    <<: *bank-common
+    environment:
+      <<: *bank-env
+      HEMONET_CENTER_ID: burgos
+      HEMONET_CENTER_URL: http://bank-burgos:8080
+      HEMONET_CENTER_NAME: Banco de sangre de Burgos
+      HEMONET_CENTER_PROVINCE: Burgos
+      DB_URL: jdbc:postgresql://postgres:5432/bank_burgos
+    ports:
+      - "8102:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      bank-avila:
+        condition: service_started
+
+  bank-leon:
+    image: hemonet/center-api:dev
+    <<: *bank-common
+    environment:
+      <<: *bank-env
+      HEMONET_CENTER_ID: leon
+      HEMONET_CENTER_URL: http://bank-leon:8080
+      HEMONET_CENTER_NAME: Banco de sangre de León
+      HEMONET_CENTER_PROVINCE: León
+      DB_URL: jdbc:postgresql://postgres:5432/bank_leon
+    ports:
+      - "8103:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      bank-avila:
+        condition: service_started
+
+  bank-palencia:
+    image: hemonet/center-api:dev
+    <<: *bank-common
+    environment:
+      <<: *bank-env
+      HEMONET_CENTER_ID: palencia
+      HEMONET_CENTER_URL: http://bank-palencia:8080
+      HEMONET_CENTER_NAME: Banco de sangre de Palencia
+      HEMONET_CENTER_PROVINCE: Palencia
+      DB_URL: jdbc:postgresql://postgres:5432/bank_palencia
+    ports:
+      - "8104:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      bank-avila:
+        condition: service_started
+
+  bank-salamanca:
+    image: hemonet/center-api:dev
+    <<: *bank-common
+    environment:
+      <<: *bank-env
+      HEMONET_CENTER_ID: salamanca
+      HEMONET_CENTER_URL: http://bank-salamanca:8080
+      HEMONET_CENTER_NAME: Banco de sangre de Salamanca
+      HEMONET_CENTER_PROVINCE: Salamanca
+      DB_URL: jdbc:postgresql://postgres:5432/bank_salamanca
+    ports:
+      - "8105:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      bank-avila:
+        condition: service_started
+
+  bank-segovia:
+    image: hemonet/center-api:dev
+    <<: *bank-common
+    environment:
+      <<: *bank-env
+      HEMONET_CENTER_ID: segovia
+      HEMONET_CENTER_URL: http://bank-segovia:8080
+      HEMONET_CENTER_NAME: Banco de sangre de Segovia
+      HEMONET_CENTER_PROVINCE: Segovia
+      DB_URL: jdbc:postgresql://postgres:5432/bank_segovia
+    ports:
+      - "8106:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      bank-avila:
+        condition: service_started
+
+  bank-soria:
+    image: hemonet/center-api:dev
+    <<: *bank-common
+    environment:
+      <<: *bank-env
+      HEMONET_CENTER_ID: soria
+      HEMONET_CENTER_URL: http://bank-soria:8080
+      HEMONET_CENTER_NAME: Banco de sangre de Soria
+      HEMONET_CENTER_PROVINCE: Soria
+      DB_URL: jdbc:postgresql://postgres:5432/bank_soria
+    ports:
+      - "8107:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      bank-avila:
+        condition: service_started
+
+  bank-valladolid:
+    image: hemonet/center-api:dev
+    <<: *bank-common
+    environment:
+      <<: *bank-env
+      HEMONET_CENTER_ID: valladolid
+      HEMONET_CENTER_URL: http://bank-valladolid:8080
+      HEMONET_CENTER_NAME: Banco de sangre de Valladolid
+      HEMONET_CENTER_PROVINCE: Valladolid
+      DB_URL: jdbc:postgresql://postgres:5432/bank_valladolid
+    ports:
+      - "8108:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      bank-avila:
+        condition: service_started
+
+  bank-zamora:
+    image: hemonet/center-api:dev
+    <<: *bank-common
+    environment:
+      <<: *bank-env
+      HEMONET_CENTER_ID: zamora
+      HEMONET_CENTER_URL: http://bank-zamora:8080
+      HEMONET_CENTER_NAME: Banco de sangre de Zamora
+      HEMONET_CENTER_PROVINCE: Zamora
+      DB_URL: jdbc:postgresql://postgres:5432/bank_zamora
+    ports:
+      - "8109:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      bank-avila:
+        condition: service_started
+
+  # ESB: la web solo habla con Node-RED, y Node-RED con los bancos (ver integration/node-red/README.md)
+  nodered:
+    image: nodered/node-red:latest
+    restart: unless-stopped
+    environment:
+      TZ: Europe/Madrid
+      HEMONET_ALLOWED_ORIGINS: http://localhost:5500,http://127.0.0.1:5500
+    volumes:
+      # flows.json y settings.js están en el repo: lo que se guarde en el editor queda versionado
+      - ./integration/node-red:/data
+    ports:
+      - "1880:1880"
+
+  frontend:
+    build: ./frontend
+    ports:
+      - "5500:80"
+    depends_on:
+      - nodered
+      - bank-valladolid
+
+  # Simulación de SO (copia conectada a la web). Solo con: docker compose --profile simulacion up -d
+  os-simulation:
+    build: ./services/os-simulation
+    profiles: ["simulacion"]
+    restart: unless-stopped
+    environment:
+      SIM_BANK_URL_PATTERN: http://bank-{id}:8080
+      SIM_REQUEST_EVERY_SECONDS: "60"
+      SIM_ALLOCATOR_DELAY_SECONDS: "15"
+      SIM_DELIVERY_SECONDS: "30"
+      SIM_REQUESTS_PER_HOSPITAL: "0"
+      JAVA_TOOL_OPTIONS: -Xmx128m
+    ports:
+      - "8090:8090"
+    depends_on:
+      - bank-valladolid
+
+volumes:
+  pgdata-cyl:

@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://hemonet.local/contracts/request-status-update.schema.json",
+  "title": "Cambio de estado de una solicitud",
+  "description": "Lo envía el centro de donación de la provincia: aceptar (ASSIGNED) o marcar como entregada (DELIVERED).",
+  "type": "object",
+  "required": ["status"],
+  "properties": {
+    "status": { "type": "string", "enum": ["ASSIGNED", "DELIVERED"] }
+  },
+  "additionalProperties": false
+}

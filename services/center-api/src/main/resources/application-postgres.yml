@@ -1,0 +1,9 @@
+# PostgreSQL (Docker). De momento, una base de datos por centro (decisión pendiente).
+spring:
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/hemonet}
+    username: ${DB_USER:hemonet}
+    password: ${DB_PASSWORD:hemonet}
+  jpa:
+    hibernate:
+      ddl-auto: update
