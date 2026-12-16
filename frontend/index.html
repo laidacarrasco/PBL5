@@ -22,16 +22,10 @@
 </header>
 
 <main class="page">
-    <p class="notice">
-        <strong>Qué es real y qué no.</strong> La demanda de cada provincia es real: transfusiones de 2025 (F01)
-        repartidas por grupo con las donaciones de 2025 (F16). El <strong>stock es de ejemplo</strong>: no hay datos
-        públicos de stock. Los umbrales del semáforo son provisionales.
-    </p>
-
     <div class="title-row">
         <div>
-            <h1>¿Dónde va a faltar sangre?</h1>
-            <p class="muted">Días que cubre el stock de cada provincia al ritmo de su demanda media diaria. Se actualiza solo cada <span id="refresh-seconds"></span> s.</p>
+            <h1>¿Dónde falta sangre ahora?</h1>
+            <p class="muted">Días que dura la sangre de cada provincia si se gasta al ritmo habitual. <strong>El stock es de ejemplo</strong> (<a href="#about" id="about-link">acerca de los datos</a>).</p>
             <p class="muted small" id="esb-status" role="status"></p>
         </div>
         <label class="field">Componente
@@ -41,7 +35,7 @@
 
     <section class="kpis" aria-label="Resumen">
         <div class="kpi"><div class="kpi-label" id="kpi-real-label"></div><div class="kpi-value" id="kpi-real"></div><div class="kpi-note" id="kpi-real-note"></div></div>
-        <div class="kpi"><div class="kpi-label">Combinaciones en rojo</div><div class="kpi-value danger" id="kpi-red"></div><div class="kpi-note" id="kpi-red-note"></div></div>
+        <div class="kpi"><div class="kpi-label">Semáforos en rojo</div><div class="kpi-value danger" id="kpi-red"></div><div class="kpi-note" id="kpi-red-note"></div></div>
         <div class="kpi"><div class="kpi-label">Grupo más ajustado</div><div class="kpi-value" id="kpi-group"></div><div class="kpi-note" id="kpi-group-note"></div></div>
         <div class="kpi"><div class="kpi-label">Solicitudes pendientes</div><div class="kpi-value" id="kpi-pending"></div><div class="kpi-note" id="kpi-pending-note"></div></div>
     </section>
@@ -49,7 +43,7 @@
     <div class="row">
         <section class="card grow" aria-labelledby="sem-title">
             <div class="card-head">
-                <h2 id="sem-title">Semáforo de cobertura (días)</h2>
+                <h2 id="sem-title">Días de cobertura y unidades en stock</h2>
                 <div class="legend" id="legend"></div>
             </div>
             <div class="table-wrap">
@@ -69,7 +63,7 @@
     <div class="row">
         <section class="card half" aria-labelledby="hist-title">
             <div class="card-head">
-                <h2 id="hist-title">Demanda real por año</h2>
+                <h2 id="hist-title">Sangre transfundida por año</h2>
                 <label class="field inline">Ámbito
                     <select id="scope-select"></select>
                 </label>
@@ -79,13 +73,23 @@
         </section>
 
         <section class="card half" aria-labelledby="pred-title">
-            <h2 id="pred-title">Predicción de las próximas semanas</h2>
+            <h2 id="pred-title">Predicción</h2>
             <div class="placeholder">
-                <p><strong>Pendiente de la parte de IA.</strong></p>
-                <p class="muted">Aquí irá la demanda prevista por provincia y grupo frente al stock. Falta saber qué predice el modelo (día o semana, provincia, grupo y componente) y en qué formato.</p>
+                <p><strong>Todavía no disponible.</strong></p>
+                <p class="muted">Aquí se verá la demanda prevista en cada provincia, para saber con antelación dónde va a faltar sangre.</p>
             </div>
         </section>
     </div>
+
+    <details class="about" id="about">
+        <summary>Acerca de los datos</summary>
+        <ul>
+            <li><strong>Demanda (real):</strong> transfusiones de 2025 en cada provincia, de los informes anuales de hemoterapia de la Junta de Castilla y León (F01), repartidas por grupo sanguíneo según las donaciones de 2025 (F16).</li>
+            <li><strong>Stock (de ejemplo):</strong> no hay datos públicos del stock de cada banco de sangre.</li>
+            <li><strong>Colores (provisionales):</strong> los límites de rojo, naranja y verde están pendientes de acordar.</li>
+            <li><strong>Origen:</strong> los datos en directo llegan de los 9 bancos de sangre a través de Node-RED y se actualizan cada <span id="refresh-seconds"></span> segundos.</li>
+        </ul>
+    </details>
 </main>
 </body>
 </html>

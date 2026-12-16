@@ -9,6 +9,101 @@ los ficheros que has tocado y lo que queda pendiente.
 
 ---
 
+## 16/12/2026 (tarde) · El stock se mueve: apartar, entregar, rechazar y caducidad
+
+**Autora: laida** (con Claude).
+
+**Por qué:** se podía pedir, aceptar y entregar sangre sin que cambiara el stock ni el semáforo, se aceptaba sin tener
+bolsas y las caducadas contaban como disponibles.
+
+**Decisiones:** propuesta de Claude aceptada por Laida (falta confirmarla con el resto del equipo). Puntos 12 y 20.
+
+1. **Al aceptar se apartan las bolsas** (`RESERVED`), empezando por las que antes caducan, y dejan de contar en
+   `/stock` y `/coverage`. **Al entregar** pasan a `DELIVERED`. Si una bolsa apartada caduca mientras espera, se cambia
+   por otra; si no hay, 409.
+2. **Sin bolsas suficientes no se puede aceptar:** 409 y la solicitud sigue pendiente. Se bloquean las filas, así que dos
+   solicitudes a la vez no se llevan la misma bolsa.
+3. **Rechazar:** `PENDING → REJECTED` con un motivo obligatorio, que ve el hospital (`rejectionReason`).
+4. **Las unidades caducadas no cuentan.** El día de la fecha de caducidad todavía sirven.
+5. **El stock de ejemplo se repone al arrancar** cada API, hasta el nivel inicial (`DemoDataLoader`).
+
+**Ojo, cambia un contrato:** `contracts/json-schema/request-status-update.schema.json` admite `REJECTED` y `reason`
+(obligatorio al rechazar, no permitido en lo demás). Lo que ya enviaban la web y la simulación sigue valiendo.
+
+**Base de datos:** columnas nuevas `blood_unit.request_id` y `blood_request.rejection_reason`. Las tablas existentes solo
+admitían los estados antiguos: `resources/db/postgres-update.sql` lo actualiza en cada arranque, sin borrar datos.
+
+**Ficheros:** en center-api, `StockService`, `BloodRequestService`, `BloodUnitRepository`, `CoverageService`,
+`DemoDataLoader`, `BloodRequestController`, entidades, estados y DTO, `application-postgres.yml`; en la web, `centro.html`,
+`js/centro.js`, `js/solicitudes.js`, `js/api.js`, `js/dom.js`, `js/format.js`, `css/styles.css`; en os-simulation, solo un mensaje
+y un comentario de `com.hemonet.web`. Node-RED no se ha tocado.
+
+**Tests:** center-api 70 (93,9 % de líneas y 92 % de ramas); interfaz 25 simulados y 4 reales; os-simulation 10. Todos pasan.
+En Docker, sobre la base de datos que ya existía: 4 solicitudes a la vez por las últimas bolsas (gana una) y la
+simulación con una petición por hospital (14 creadas, aceptadas y entregadas, 0 errores).
+
+**Pendiente:** con la simulación encendida nadie repone sangre hasta reiniciar (punto 24, nuevo).
+
+## 16/12/2026 (tarde) · Mejoras de las tres pantallas
+
+**Autora: laida** (con Claude).
+
+**Por qué:** al repasar la web como usuario, el panel prometía una predicción que aún no hay, el centro aceptaba sin
+saber si tenía sangre y había textos internos del equipo a la vista. Laida dio el visto bueno a estas mejoras; los
+detalles son propuesta de Claude (revisar), punto 23 de decisiones pendientes.
+
+1. **Panel del Chemcyl** (`index.html`, `js/panel.js`, `js/chart.js`):
+   - El título es «¿Dónde falta sangre ahora?» hasta que haya predicción.
+   - Debajo de los días se ven las unidades: Soria tiene 41,8 días de AB−, pero es una sola bolsa.
+   - El gráfico pasa a columnas con el eje desde 0; antes una bajada del 2,2 % parecía un desplome.
+   - Lo que es real, de ejemplo y provisional pasa a «Acerca de los datos»; que el stock es de ejemplo sigue arriba.
+   - Si no se pueden leer las solicitudes sale «—» en vez de «0». Como mucho se ven 6 avisos urgentes.
+2. **Centro de donación** (`centro.html`, `js/centro.js`):
+   - Columna «En stock» al lado de lo que se pide, p. ej. «1 (faltan 3)». Solo informa, no impide aceptar.
+   - «Por atender» va por urgencia y luego por orden de llegada, como la cola de la simulación de SO.
+3. **Hospital** (`js/solicitudes.js`): la lista se actualiza sola cada 15 s.
+4. **Listas largas** en las dos pantallas: 20 filas y un botón «Ver más» (`js/dom.js`, `ROWS_PER_PAGE` en `js/config.js`).
+
+También: `css/styles.css` y `js/format.js`. No cambian las APIs, los contratos ni Node-RED.
+
+**Tests:** 7 nuevos de interfaz (23 con Node-RED simulado y 3 contra la web real). Todos pasan.
+
+**Pendiente:** «Ver más» solo limita lo que se enseña; la API sigue mandando todas las solicitudes (falta paginar
+`GET /requests`). «En stock» no descuenta lo ya aceptado o entregado (punto 12).
+
+## 16/12/2026 (tarde) · Tests de interfaz, cobertura, mocks y dos fallos corregidos
+
+**Autora: laida** (con Claude).
+
+**Por qué:** en Ingeniería del Software faltaban los tests de interfaz, medir la cobertura y los tests con mocks. Al
+revisar el código para escribirlos salieron dos fallos; cada uno tiene un test que fallaba antes del arreglo.
+
+1. **Fallo corregido: aceptar y cancelar a la vez.** Si el centro aceptaba una solicitud en el mismo instante en que
+   el hospital la cancelaba, los dos recibían un «OK». Ahora se bloquea la fila mientras se cambia el estado
+   (`SELECT ... FOR UPDATE`): el segundo espera, ve el estado nuevo y recibe un 409. No cambian ni los endpoints ni
+   las tablas.
+   - Ficheros: `BloodRequestRepository` (`findByIdForUpdate`), `BloodRequestService` (`changeStatus` y `cancel`).
+   - Test: `BloodRequestConcurrencyTest` (50 rondas con dos hilos).
+2. **Fallo corregido: cambiar de centro o de hospital mientras la web carga.** Se podían ver las solicitudes de la
+   provincia anterior, y sus botones habrían actuado sobre la provincia nueva. Ahora la tabla se vacía al
+   cambiar y se ignoran las respuestas que llegan tarde.
+   - Ficheros: `frontend/js/centro.js`, `frontend/js/solicitudes.js`.
+   - Tests: 3 de los de interfaz.
+3. **Tests con mocks (Mockito):** `BloodRequestServiceTest` (nuevo: las 16 combinaciones de cambio de estado, cancelar,
+   filtros) y un test más en `CoverageServiceTest`.
+4. **Cobertura con JaCoCo** en `services/center-api/pom.xml`: el informe sale al pasar los tests.
+5. **Tests de interfaz con Playwright** en `tests/ui`: 16 con Node-RED simulado y 3 contra la web real.
+   `.gitignore`: carpetas que generan Node y Playwright.
+
+**Tests:** center-api 42 (antes 17), con un 91,6 % de líneas y un 88,5 % de ramas cubiertas; os-simulation 10, sin
+cambios; interfaz 16 + 3. Todos pasan. Probado también con Docker: 20 intentos de aceptar y cancelar a la vez
+en PostgreSQL, siempre con un solo ganador.
+
+**Decisiones:** Playwright en vez de Selenium, la carpeta `tests/ui` y bloquear la fila son propuesta de Claude
+(revisar), punto 21 de decisiones pendientes.
+
+**Pendiente:** las unidades caducadas cuentan como disponibles (punto 20, nuevo). No se ha tocado: lo decide el equipo.
+
 ## 16/12/2026 · DELETE, simulación de SO conectada, Node-RED y documentación
 
 **Por qué:** seguir con la rúbrica de Ingeniería Web II (faltaban DELETE y Node-RED) y con la integración de la

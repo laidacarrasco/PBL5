@@ -1,12 +1,14 @@
 // Pantalla de los hospitales: pedir sangre y ver el estado de sus solicitudes.
-import { PROVINCES, BLOOD_GROUPS, COMPONENTS } from './config.js';
+import { PROVINCES, BLOOD_GROUPS, COMPONENTS, REFRESH_SECONDS, ROWS_PER_PAGE } from './config.js';
 import { api } from './api.js';
-import { groupLabel, componentLabel, statusLabel, dateLabel } from './format.js';
-import { $, el } from './dom.js';
+import { groupLabel, componentLabel, dateLabel } from './format.js';
+import { $, el, withMore, statusCell } from './dom.js';
 
 // Cada opción del desplegable es "provinciaId|hospital"
 let province = PROVINCES[0];
 let hospital = PROVINCES[0].hospitals[0];
+let visibleRows = ROWS_PER_PAGE;
+let lastLoad = 0;   // número de la última carga pedida: las respuestas de cargas anteriores se ignoran
 
 function fillHospitals() {
     const select = $('#hospital-select');
@@ -17,30 +19,42 @@ function fillHospitals() {
         province = PROVINCES.find((p) => p.id === id);
         hospital = h;
         $('#form-msg').textContent = '';
+        visibleRows = ROWS_PER_PAGE;
+        // Se quitan las filas del hospital anterior: su botón «Cancelar» actuaría sobre la provincia nueva
+        showTableMessage('Cargando…');
         loadRequests();
     });
 }
 
+function showTableMessage(text) {
+    $('#requests-table').tBodies[0].replaceChildren(el('tr', {}, el('td', { colspan: 8, class: 'muted', text })));
+}
+
 async function loadRequests() {
-    const body = $('#requests-table').tBodies[0];
+    const thisLoad = ++lastLoad;
     let rows = [];
     try {
         rows = await api.getRequests(province, { hospital });
     } catch {
-        body.replaceChildren(el('tr', {}, el('td', { colspan: 8, class: 'muted', text: `Sin conexión con el banco de sangre de ${province.name}.` })));
+        if (thisLoad === lastLoad) showTableMessage(`Sin conexión con el banco de sangre de ${province.name}.`);
         return;
     }
+    if (thisLoad !== lastLoad) return; // mientras tanto se ha pedido otra carga (p. ej. se ha cambiado de hospital)
     if (rows.length === 0) {
-        body.replaceChildren(el('tr', {}, el('td', { colspan: 8, class: 'muted', text: 'Este hospital todavía no ha hecho solicitudes.' })));
+        showTableMessage('Este hospital todavía no ha hecho solicitudes.');
         return;
     }
-    body.replaceChildren(...rows.map((r) => el('tr', {},
+    const tableRows = rows.map((r) => el('tr', {},
         el('td', { text: r.id }), el('td', { text: groupLabel(r.bloodGroup) }), el('td', { text: componentLabel(r.component) }),
         el('td', { text: r.quantity }), el('td', { class: r.urgent ? 'urgent' : '', text: r.urgent ? 'Sí' : 'No' }),
-        el('td', { class: `status status-${r.status.toLowerCase()}`, text: statusLabel(r.status) }), el('td', { text: dateLabel(r.createdAt) }),
+        statusCell(r), el('td', { text: dateLabel(r.createdAt) }),
         el('td', {}, r.status === 'PENDING'
             ? el('button', { type: 'button', class: 'btn-secondary btn-small', text: 'Cancelar', onclick: () => cancel(r) })
-            : el('span', { class: 'muted', text: '—' })))));
+            : el('span', { class: 'muted', text: '—' }))));
+    $('#requests-table').tBodies[0].replaceChildren(...withMore(tableRows, visibleRows, 8, () => {
+        visibleRows += ROWS_PER_PAGE;
+        loadRequests();
+    }));
 }
 
 // Solo se puede cancelar mientras el centro no la ha aceptado (DELETE /requests/{id}).
@@ -88,6 +102,8 @@ function init() {
     $('#request-form').addEventListener('submit', submit);
     $('#refresh-btn').addEventListener('click', loadRequests);
     loadRequests();
+    // Así el hospital se entera solo de que le han aceptado o entregado una solicitud
+    setInterval(loadRequests, REFRESH_SECONDS * 1000);
 }
 
 init();

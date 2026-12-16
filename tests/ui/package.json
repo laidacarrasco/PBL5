@@ -1,0 +1,16 @@
+{
+  "name": "hemonet-ui-tests",
+  "private": true,
+  "type": "module",
+  "description": "Tests de interfaz de la web de HemoNet con Playwright",
+  "scripts": {
+    "setup": "playwright install chromium",
+    "test": "playwright test --project=simulado",
+    "test:ver": "playwright test --project=simulado --ui",
+    "test:real": "playwright test --project=real",
+    "informe": "playwright show-report"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.0"
+  }
+}

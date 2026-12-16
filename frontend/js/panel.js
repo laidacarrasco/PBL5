@@ -1,15 +1,17 @@
 // Panel regional del Chemcyl: semáforo de cobertura, avisos y demanda real.
 import { PROVINCES, BLOOD_GROUPS, COMPONENTS, RED_BELOW_DAYS, ORANGE_BELOW_DAYS, REFRESH_SECONDS, USE_ESB } from './config.js';
 import { api } from './api.js';
-import { groupLabel, componentLabel, int, days, percent } from './format.js';
+import { groupLabel, componentLabel, int, days, percent, timeLabel } from './format.js';
 import { $, el } from './dom.js';
-import { lineChart } from './chart.js';
+import { columnChart } from './chart.js';
 
 let component = 'HEMATIES';
 let scope = 'Castilla y León';
 let f01 = null;              // series reales F01
 let coverage = new Map();    // provinceId -> respuesta de /coverage (o null si no responde)
-let pending = [];            // solicitudes pendientes de todas las provincias
+let pending = null;          // solicitudes pendientes de todas las provincias (null = no se han podido leer)
+
+const MAX_URGENT = 6;        // solicitudes urgentes que se ven en «Avisos»
 
 const level = (d) => (d < RED_BELOW_DAYS ? 'red' : d < ORANGE_BELOW_DAYS ? 'orange' : 'green');
 const LEVEL_LABEL = { red: 'Rojo', orange: 'Naranja', green: 'Verde' };
@@ -23,7 +25,7 @@ async function loadViaEsb() {
     const [cov, reqs] = await Promise.allSettled([api.getRegionalCoverage(), api.getRegionalRequests({ status: 'PENDING' })]);
     if (cov.status === 'rejected') {
         coverage = new Map();
-        pending = [];
+        pending = null;
         esbStatus = `Node-RED no responde (${cov.reason.message}). Comprueba que el contenedor «nodered» está arrancado.`;
         return;
     }
@@ -31,9 +33,9 @@ async function loadViaEsb() {
     coverage = new Map(centers.filter((c) => c.online).map((c) => [c.id, c.coverage]));
     pending = reqs.status === 'fulfilled'
         ? reqs.value.requests.map((x) => ({ ...x, province: PROVINCES.find((p) => p.id === x.province.id) ?? { name: x.province.name } }))
-        : [];
+        : null;
     const online = centers.filter((c) => c.online).length;
-    esbStatus = `Datos a través de Node-RED · ${online} de ${PROVINCES.length} bancos de sangre registrados y respondiendo.`;
+    esbStatus = `${online} de ${PROVINCES.length} bancos de sangre conectados · actualizado a las ${timeLabel(new Date())}`;
 }
 
 // Sin Node-RED: una llamada a cada banco.
@@ -43,7 +45,7 @@ async function loadDirect() {
 
     const reqs = await Promise.allSettled(PROVINCES.map((p) => api.getRequests(p, { status: 'PENDING' })));
     pending = reqs.flatMap((r, i) => (r.status === 'fulfilled' ? r.value.map((x) => ({ ...x, province: PROVINCES[i] })) : []));
-    esbStatus = 'Datos directamente de cada banco de sangre (sin Node-RED).';
+    esbStatus = `Conexión directa con los bancos de sangre, sin Node-RED · actualizado a las ${timeLabel(new Date())}`;
 }
 
 const loadLive = () => (USE_ESB ? loadViaEsb() : loadDirect());
@@ -58,9 +60,9 @@ function itemsFor(provinceId) {
 function renderKpis() {
     const series = f01.series['Castilla y León'][component];
     const v25 = series['2025'], v24 = series['2024'];
-    $('#kpi-real-label').textContent = `${componentLabel(component)} transfundidos en 2025`;
+    $('#kpi-real-label').textContent = `${componentLabel(component)}: unidades transfundidas en 2025`;
     $('#kpi-real').textContent = int(v25);
-    $('#kpi-real-note').textContent = `Real · F01 · ${percent(((v25 - v24) / v24) * 100)} frente a 2024`;
+    $('#kpi-real-note').textContent = `Dato real · ${percent(((v25 - v24) / v24) * 100)} frente a 2024`;
 
     let red = 0, total = 0;
     const redByGroup = Object.fromEntries(BLOOD_GROUPS.map((g) => [g, 0]));
@@ -71,15 +73,20 @@ function renderKpis() {
         }
     }
     $('#kpi-red').textContent = `${red} de ${total}`;
-    $('#kpi-red-note').textContent = `Menos de ${RED_BELOW_DAYS} días · stock de ejemplo`;
+    $('#kpi-red-note').textContent = `Duran menos de ${RED_BELOW_DAYS} días`;
 
     const worst = BLOOD_GROUPS.reduce((a, b) => (redByGroup[b] > redByGroup[a] ? b : a));
     $('#kpi-group').textContent = redByGroup[worst] > 0 ? groupLabel(worst) : '—';
     $('#kpi-group-note').textContent = redByGroup[worst] > 0 ? `En rojo en ${redByGroup[worst]} provincias` : 'Ningún grupo en rojo';
 
+    if (!pending) {
+        $('#kpi-pending').textContent = '—';
+        $('#kpi-pending-note').textContent = 'No se han podido leer';
+        return;
+    }
     const urgent = pending.filter((r) => r.urgent).length;
     $('#kpi-pending').textContent = int(pending.length);
-    $('#kpi-pending-note').textContent = `${urgent} ${urgent === 1 ? 'urgente' : 'urgentes'} · de los hospitales`;
+    $('#kpi-pending-note').textContent = `${urgent} ${urgent === 1 ? 'urgente' : 'urgentes'} · todos los componentes`;
 }
 
 function renderLegend() {
@@ -109,7 +116,8 @@ function renderTable() {
             const lv = level(i.coverageDays);
             const chip = el('span', { class: `chip ${lv}`, text: days(i.coverageDays) });
             chip.title = `${LEVEL_LABEL[lv]} · ${i.available} unidades · ${days(i.dailyDemand)} al día`;
-            tr.append(el('td', {}, chip));
+            // Las unidades van siempre a la vista: en grupos raros muchos días pueden ser muy pocas bolsas
+            tr.append(el('td', {}, chip, el('span', { class: 'units', text: `${int(i.available)} ud.` })));
         }
         return tr;
     });
@@ -127,27 +135,27 @@ function renderAlerts() {
     // Primero lo que dura menos; a igualdad, lo que más se gasta
     lows.sort((a, b) => a.i.coverageDays - b.i.coverageDays || b.i.dailyDemand - a.i.dailyDemand);
 
-    const urgent = pending.filter((r) => r.urgent && r.component === component);
+    const urgent = (pending ?? []).filter((r) => r.urgent && r.component === component);
     const cards = [
-        ...urgent.map((r) => el('div', { class: 'alert red' },
+        ...urgent.slice(0, MAX_URGENT).map((r) => el('div', { class: 'alert red' },
             el('div', { class: 'alert-title', text: `${r.province.name} pide ${r.quantity} ${r.quantity === 1 ? 'unidad' : 'unidades'} de ${groupLabel(r.bloodGroup)} (urgente)` }),
-            el('div', { class: 'alert-text', text: `${r.hospital} · solicitud #${r.id}, pendiente de asignar` }))),
+            el('div', { class: 'alert-text', text: `${r.hospital} · solicitud #${r.id}, pendiente de aceptar` }))),
+        urgent.length > MAX_URGENT ? el('p', { class: 'muted small', text: `Y ${urgent.length - MAX_URGENT} solicitudes urgentes más.` }) : null,
         ...lows.slice(0, 6).map(({ p, i }) => el('div', { class: 'alert red' },
             el('div', { class: 'alert-title', text: `${p.name} · ${groupLabel(i.bloodGroup)}` }),
             el('div', { class: 'alert-text', text: `Cubre ${days(i.coverageDays)} días: ${i.available} unidades para ${days(i.dailyDemand)} al día.` }))),
-    ];
+    ].filter(Boolean);
     if (cards.length === 0) cards.push(el('p', { class: 'muted', text: `Ninguna provincia por debajo de ${RED_BELOW_DAYS} días en ${componentLabel(component).toLowerCase()}.` }));
-    cards.push(el('p', { class: 'muted small', text: 'Proponer envíos entre provincias y avisar por Telegram lo hará la orquestación (pendiente).' }));
     box.replaceChildren(...cards);
 }
 
 function renderHistory() {
     const series = f01.series[scope][component];
     const points = Object.keys(series).sort().map((y) => ({ label: y, value: series[y] }));
-    $('#hist-subtitle').textContent = `${componentLabel(component)} transfundidos en ${scope}, unidades por año. Fuente: ${f01.fuente}.`;
+    $('#hist-subtitle').textContent = `${componentLabel(component)} en ${scope}, unidades por año. Fuente: ${f01.fuente}.`;
     const svg = $('#history-chart');
     svg.setAttribute('aria-label', `${componentLabel(component)} en ${scope}: ` + points.map((p) => `${p.label} ${int(p.value)}`).join(', '));
-    lineChart(svg, points, int);
+    columnChart(svg, points, int);
 }
 
 function renderAll() {
@@ -176,6 +184,7 @@ async function init() {
     scopeSelect.replaceChildren(...['Castilla y León', ...PROVINCES.map((p) => p.name)].map((s) => el('option', { value: s, text: s })));
     scopeSelect.addEventListener('change', () => { scope = scopeSelect.value; renderHistory(); });
 
+    $('#about-link').addEventListener('click', () => { $('#about').open = true; });
     $('#refresh-seconds').textContent = REFRESH_SECONDS;
     renderLegend();
     await refresh();

@@ -17,3 +17,8 @@ Thumbs.db
 
 # Secretos locales
 .env
+
+# Node (tests de interfaz)
+node_modules/
+playwright-report/
+test-results/

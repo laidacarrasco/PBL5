@@ -31,8 +31,8 @@ con una parte nueva para que hable con la web. **La carpeta original de SO no se
 3. El hilo **Transport** la marca como entregada pasados `SIM_DELIVERY_SECONDS` (`DELIVERED`).
 
 **Ojo:** el volumen y el patrón de peticiones **no son la demanda real**. Repartir la demanda de cada provincia
-entre sus hospitales está pendiente de decidir (docs/decisiones-pendientes.md, punto 13). Tampoco se descuenta
-stock al entregar (punto 12).
+entre sus hospitales está pendiente de decidir (docs/decisiones-pendientes.md, punto 13). Cada entrega sí
+descuenta stock, y solo se repone al reiniciar las APIs (punto 24).
 
 ## API de estado y control (puerto 8090)
 

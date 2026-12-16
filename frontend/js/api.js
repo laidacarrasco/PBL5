@@ -28,7 +28,7 @@ export const api = {
     getCoverage: (province) => request(center(province), '/coverage'),
     getRequests: (province, filters = {}) => request(center(province), '/requests' + query(filters)),
     createRequest: (province, body) => request(center(province), '/requests', { method: 'POST', body: JSON.stringify(body) }),
-    changeRequestStatus: (province, id, status) => request(center(province), `/requests/${id}/status`, { method: 'PUT', body: JSON.stringify({ status }) }),
+    changeRequestStatus: (province, id, status, reason) => request(center(province), `/requests/${id}/status`, { method: 'PUT', body: JSON.stringify({ status, reason }) }),
     cancelRequest: (province, id) => request(center(province), `/requests/${id}`, { method: 'DELETE' }),
 
     // Toda la región de una vez: Node-RED pregunta a los 9 bancos y junta las respuestas (orquestación)

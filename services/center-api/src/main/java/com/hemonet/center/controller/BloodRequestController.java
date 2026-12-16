@@ -86,14 +86,14 @@ public class BloodRequestController {
     }
 
     @PutMapping("/{id}/status")
-    @Operation(summary = "El centro acepta la solicitud (ASSIGNED) o la marca como entregada (DELIVERED)")
+    @Operation(summary = "El centro acepta la solicitud (ASSIGNED: aparta las bolsas), la marca como entregada (DELIVERED) o la rechaza (REJECTED, con el motivo)")
     public BloodRequestResponse changeStatus(@PathVariable Long id, @RequestBody JsonNode body) {
         List<String> errors = schemaValidator.validate(STATUS_SCHEMA, body);
         if (!errors.isEmpty()) {
             throw new InvalidRequestException(errors);
         }
         UpdateRequestStatus update = mapper.treeToValue(body, UpdateRequestStatus.class);
-        return service.changeStatus(id, update.status());
+        return service.changeStatus(id, update.status(), update.reason());
     }
 
     @DeleteMapping("/{id}")

@@ -7,3 +7,8 @@ spring:
   jpa:
     hibernate:
       ddl-auto: update
+    defer-datasource-initialization: true   # primero Hibernate, luego el script
+  sql:
+    init:
+      mode: always
+      schema-locations: classpath:db/postgres-update.sql

@@ -1,6 +1,7 @@
 package com.hemonet.center;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -11,17 +12,28 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.io.File;
 import java.io.StringReader;
+import java.time.LocalDate;
+import java.util.List;
 
 import javax.xml.XMLConstants;
 import javax.xml.transform.stream.StreamSource;
 import javax.xml.validation.SchemaFactory;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
+
+import com.hemonet.center.domain.BloodGroup;
+import com.hemonet.center.domain.BloodUnit;
+import com.hemonet.center.domain.Component;
+import com.hemonet.center.domain.UnitStatus;
+import com.hemonet.center.repository.BloodUnitRepository;
+import com.jayway.jsonpath.JsonPath;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -29,6 +41,9 @@ class CenterApiTest {
 
     @Autowired
     private MockMvc mvc;
+
+    @Autowired
+    private BloodUnitRepository units;
 
     @Test
     void stockEnJsonIncluyeElCentro() throws Exception {
@@ -162,5 +177,85 @@ class CenterApiTest {
     @Test
     void cancelarUnaSolicitudInexistenteDevuelve404() throws Exception {
         mvc.perform(delete("/requests/999999")).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void alAceptarBajaElStockYLasBolsasSalenAlEntregar() throws Exception {
+        // Tres bolsas buenas y una caducada, que no debe contar
+        units.saveAll(List.of(unit(1), unit(1), unit(1), unit(-1)));
+        long before = available("B_NEG", "PLASMA");
+        String created = createRequest("B_NEG", "PLASMA", 2);
+
+        mvc.perform(put(created + "/status").contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"ASSIGNED\"}"))
+                .andExpect(status().isOk());
+        assertThat(available("B_NEG", "PLASMA")).isEqualTo(before - 2);
+
+        mvc.perform(put(created + "/status").contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"DELIVERED\"}"))
+                .andExpect(status().isOk());
+        assertThat(available("B_NEG", "PLASMA")).isEqualTo(before - 2); // ya se habían descontado al aceptar
+        long id = Long.parseLong(created.substring(created.lastIndexOf('/') + 1));
+        assertThat(units.findByRequestIdAndStatus(id, UnitStatus.DELIVERED)).hasSize(2);
+    }
+
+    @Test
+    void lasUnidadesCaducadasNoCuentanNiEnStockNiEnCobertura() throws Exception {
+        long before = available("B_NEG", "PLASMA");
+        units.saveAll(List.of(unit(-1), unit(-30)));
+        assertThat(available("B_NEG", "PLASMA")).isEqualTo(before);
+        units.save(unit(0)); // la que caduca hoy todavía sirve
+        assertThat(available("B_NEG", "PLASMA")).isEqualTo(before + 1);
+        mvc.perform(get("/stock").accept(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.items[?(@.bloodGroup=='B_NEG' && @.component=='PLASMA')].available").value((int) before + 1));
+    }
+
+    @Test
+    void aceptarSinSangreSuficienteDevuelve409YSigueSiendoPendiente() throws Exception {
+        String created = createRequest("AB_NEG", "PLAQUETAS", 50);
+        mvc.perform(put(created + "/status").contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"ASSIGNED\"}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error").value(containsString("No hay sangre suficiente")));
+        mvc.perform(get(created)).andExpect(jsonPath("$.status").value("PENDING"));
+    }
+
+    @Test
+    void elCentroRechazaConUnMotivoYElHospitalLoVe() throws Exception {
+        String created = createRequest("A_POS", "PLASMA", 1);
+        mvc.perform(put(created + "/status").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"status\":\"REJECTED\",\"reason\":\"Pedido duplicado\"}"))
+                .andExpect(status().isOk());
+        mvc.perform(get(created))
+                .andExpect(jsonPath("$.status").value("REJECTED"))
+                .andExpect(jsonPath("$.rejectionReason").value("Pedido duplicado"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "{\"status\":\"REJECTED\"}",                               // sin motivo
+            "{\"status\":\"REJECTED\",\"reason\":\"    \"}",           // motivo en blanco
+            "{\"status\":\"ASSIGNED\",\"reason\":\"porque sí\"}",      // motivo donde no toca
+            "{\"reason\":\"sin estado\"}" })
+    void elMotivoVaSiempreConElRechazoYSoloConEl(String body) throws Exception {
+        mvc.perform(put("/requests/1/status").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isBadRequest());
+    }
+
+    private static BloodUnit unit(int daysToExpiry) {
+        return new BloodUnit(BloodGroup.B_NEG, Component.PLASMA, LocalDate.now().plusDays(daysToExpiry));
+    }
+
+    private String createRequest(String group, String component, int quantity) throws Exception {
+        String body = """
+                {"hospital":"Hospital de prueba","bloodGroup":"%s","component":"%s","quantity":%d,"urgent":false}
+                """.formatted(group, component, quantity);
+        return mvc.perform(post("/requests").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getHeader("Location");
+    }
+
+    private long available(String group, String component) throws Exception {
+        String json = mvc.perform(get("/coverage")).andReturn().getResponse().getContentAsString();
+        List<Integer> found = JsonPath.read(json,
+                "$.items[?(@.bloodGroup=='%s' && @.component=='%s')].available".formatted(group, component));
+        return found.get(0);
     }
 }

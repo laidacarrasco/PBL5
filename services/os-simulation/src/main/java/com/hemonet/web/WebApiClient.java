@@ -68,7 +68,7 @@ public class WebApiClient {
             return StatusResult.OK;
         }
         if (res.statusCode() == 409) {
-            return StatusResult.CONFLICT;   // p. ej. la aceptó antes una persona desde la pantalla del centro
+            return StatusResult.CONFLICT;   // la atendió antes una persona, o la última bolsa se la ha llevado otra solicitud
         }
         throw new IOException("PUT status devolvió " + res.statusCode() + ": " + res.body());
     }

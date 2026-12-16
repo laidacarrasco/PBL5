@@ -21,12 +21,12 @@ cada una se distingue por las variables `HEMONET_CENTER_ID`, `HEMONET_CENTER_NAM
 | Método | Ruta | Qué hace |
 | --- | --- | --- |
 | GET | `/units` | Todas las unidades del centro |
-| GET | `/stock` | Unidades disponibles por grupo y componente. JSON o XML según `Accept` |
+| GET | `/stock` | Unidades que se pueden usar (ni apartadas ni caducadas) por grupo y componente. JSON o XML según `Accept` |
 | GET | `/coverage` | Por grupo y componente: unidades, demanda media diaria y días de cobertura |
 | GET | `/requests` | Solicitudes, de la más reciente a la más antigua. Filtros: `?status=PENDING`, `?hospital=...` |
 | GET | `/requests/{id}` | Una solicitud (404 si no existe) |
 | POST | `/requests` | Crea una solicitud en estado `PENDING`. 400 si no cumple el JSON Schema |
-| PUT | `/requests/{id}/status` | El centro acepta (`ASSIGNED`) o marca como entregada (`DELIVERED`). Cuerpo validado con `request-status-update.schema.json`. 409 si el cambio no está permitido |
+| PUT | `/requests/{id}/status` | El centro acepta (`ASSIGNED`: aparta las bolsas), marca como entregada (`DELIVERED`: salen del stock) o rechaza (`REJECTED`, con `reason` obligatorio). Cuerpo validado con `request-status-update.schema.json`. 409 si el cambio no está permitido o no hay bolsas suficientes |
 | DELETE | `/requests/{id}` | El hospital cancela una solicitud `PENDING` → `CANCELLED` (se guarda como historial). 409 si ya está aceptada o entregada |
 
 ## Perfiles
@@ -34,8 +34,12 @@ cada una se distingue por las variables `HEMONET_CENTER_ID`, `HEMONET_CENTER_NAM
 | Perfil | Para qué |
 | --- | --- |
 | `dev` | H2 en memoria y datos de demo (por defecto, sin Docker) |
-| `demo` | Carga un stock de ejemplo (entre 1,5 y 9 días de la demanda real) si la base de datos está vacía |
+| `demo` | Carga un stock de ejemplo (entre 1,5 y 9 días de la demanda real) y lo repone en cada arranque |
 | `postgres` | PostgreSQL (lo usa Docker; URL en `DB_URL`) |
+
+## Tests y cobertura
+
+`.\mvnw.cmd test` pasa los 70 tests y deja el informe de cobertura (JaCoCo) en `target/site/jacoco/index.html`.
 
 ## Demanda de referencia
 

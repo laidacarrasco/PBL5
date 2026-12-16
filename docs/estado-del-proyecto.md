@@ -43,15 +43,15 @@ la simulación de SO puede crear y atender solicitudes de verdad a través de la
 | --- | --- |
 | SO · integrar la simulación | La copia `services/os-simulation` consume las APIs y expone `/status`, `/config`, `/pause` y `/resume` (control en tiempo real). Falta que quien lleva SO lo revise y lo haga suyo. |
 | IA · agente como servicio web | Pendiente: `services/forecast-api` es solo un hueco. El panel tiene reservado el sitio de la predicción. |
-| Ing. Software · tests | API: 17 tests (MockMvc y MockRestServiceServer). Simulación: 10. **Faltan** tests de interfaz (Playwright o Selenium), medir la cobertura (JaCoCo) y tests con mocks. |
+| Ing. Software · tests | API: 70 tests (MockMvc, MockRestServiceServer, mocks con Mockito y uno de concurrencia), con un 93,9 % de líneas cubiertas (JaCoCo). Simulación: 10. Interfaz: 25 con Node-RED simulado y 4 contra la web real (Playwright). **Falta** medir la cobertura de la simulación y pasar los tests solos en cada cambio (integración continua). |
 
 ## Funcionalidad de la web
 
 | Pantalla | Hecho | Falta |
 | --- | --- | --- |
-| Hospital | Pedir, ver mis solicitudes, cancelar las pendientes | Login del hospital (ahora se elige en una lista) |
-| Centro de donación | Ver solicitudes de la provincia, aceptar, marcar entregada, lo más justo del stock | Rechazar (pendiente 12); descontar stock al entregar (pendiente 12) |
-| Panel Chemcyl | Semáforo de las 9 provincias, avisos, histórico real F01, KPI | Predicción de la IA; propuesta de campañas |
+| Hospital | Pedir, ver mis solicitudes (se actualizan solas), cancelar las pendientes | Login del hospital (ahora se elige en una lista) |
+| Centro de donación | Ver solicitudes de la provincia por urgencia y orden de llegada, ver si hay stock para cada una, aceptar (aparta las bolsas), rechazar con un motivo, marcar entregada, lo más justo del stock | Registrar donaciones (pendiente 24) |
+| Panel Chemcyl | Semáforo de las 9 provincias con días y unidades, avisos, histórico real F01, KPI | Predicción de la IA; propuesta de campañas |
 | Campañas | Pestaña reservada | Todo (pendiente 11) |
 
 ## Qué es real y qué no
@@ -64,7 +64,7 @@ la simulación de SO puede crear y atender solicitudes de verdad a través de la
 
 ## Mejoras técnicas que se pueden hacer
 
-- Que el stock baje cuando se entrega (necesita la decisión 12).
+- Que entre sangre nueva sin reiniciar (necesita la decisión 24).
 - Que la web se actualice al momento cuando cambia algo (SSE o WebSocket) en vez de cada 15 s (pendiente 8).
 - Quitar el CORS de las APIs (la web ya pasa por Node-RED; solo hace falta si `USE_ESB = false`).
 - Un `.env.example` para contraseñas y puertos (ahora `hemonet/hemonet` solo para desarrollo).
@@ -75,4 +75,5 @@ la simulación de SO puede crear y atender solicitudes de verdad a través de la
 1. `docker compose up -d --build` (añade `--profile simulacion` para la simulación).
 2. Web: http://localhost:5500 · Node-RED: http://localhost:1880 · bancos registrados: http://localhost:1880/registry
 3. Pide desde «Hospital», acéptala desde «Centro de donación» y mira cómo sale en el panel.
-4. Tests: `services/center-api` → `mvnw test`; `services/os-simulation` → `mvn test`.
+4. Tests: `services/center-api` → `mvnw test`; `services/os-simulation` → `mvn test`; `tests/ui` → `npm test`
+   (ver [tests/ui/README.md](../tests/ui/README.md)).

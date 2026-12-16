@@ -15,10 +15,11 @@ public record BloodRequestResponse(
         int quantity,
         boolean urgent,
         RequestStatus status,
-        Instant createdAt) {
+        Instant createdAt,
+        String rejectionReason) {
 
     public static BloodRequestResponse from(BloodRequest r) {
         return new BloodRequestResponse(r.getId(), r.getHospital(), r.getBloodGroup(), r.getComponent(),
-                r.getQuantity(), r.isUrgent(), r.getStatus(), r.getCreatedAt());
+                r.getQuantity(), r.isUrgent(), r.getStatus(), r.getCreatedAt(), r.getRejectionReason());
     }
 }

@@ -1,5 +1,6 @@
 package com.hemonet.center.service;
 
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -11,7 +12,6 @@ import org.springframework.transaction.annotation.Transactional;
 import com.hemonet.center.config.CenterProperties;
 import com.hemonet.center.domain.BloodGroup;
 import com.hemonet.center.domain.Component;
-import com.hemonet.center.domain.UnitStatus;
 import com.hemonet.center.dto.CoverageItem;
 import com.hemonet.center.dto.CoverageResponse;
 import com.hemonet.center.dto.StockItem;
@@ -36,7 +36,7 @@ public class CoverageService {
 
     public CoverageResponse coverage() {
         Map<String, Long> available = new HashMap<>();
-        for (StockItem s : units.countByStatus(UnitStatus.AVAILABLE)) {
+        for (StockItem s : units.countUsable(LocalDate.now())) {
             available.put(key(s.component(), s.bloodGroup()), s.available());
         }
         List<CoverageItem> items = new ArrayList<>();

@@ -18,9 +18,11 @@ import com.hemonet.center.repository.BloodRequestRepository;
 public class BloodRequestService {
 
     private final BloodRequestRepository requests;
+    private final StockService stock;
 
-    public BloodRequestService(BloodRequestRepository requests) {
+    public BloodRequestService(BloodRequestRepository requests, StockService stock) {
         this.requests = requests;
+        this.stock = stock;
     }
 
     /** Guarda la solicitud en estado PENDING. El reparto entre centros lo hará la orquestación. */
@@ -47,18 +49,30 @@ public class BloodRequestService {
     }
 
     /**
-     * El centro de donación acepta una solicitud (PENDING -> ASSIGNED)
-     * o la marca como entregada (ASSIGNED -> DELIVERED). Cualquier otro cambio da 409.
-     * De momento no se descuentan unidades del stock: está pendiente de decidir en equipo.
+     * El centro de donación acepta una solicitud (PENDING -> ASSIGNED: aparta las bolsas), la marca como
+     * entregada (ASSIGNED -> DELIVERED: las bolsas salen del stock) o la rechaza (PENDING -> REJECTED).
+     * Cualquier otro cambio, o aceptar sin sangre suficiente, da 409 y no cambia nada.
+     *
+     * @param reason motivo del rechazo (solo con REJECTED)
      */
-    public BloodRequestResponse changeStatus(Long id, RequestStatus newStatus) {
-        BloodRequest request = requests.findById(id)
+    public BloodRequestResponse changeStatus(Long id, RequestStatus newStatus, String reason) {
+        BloodRequest request = requests.findByIdForUpdate(id)
                 .orElseThrow(() -> new NotFoundException("No existe la solicitud " + id));
         RequestStatus current = request.getStatus();
         boolean allowed = (current == RequestStatus.PENDING && newStatus == RequestStatus.ASSIGNED)
+                || (current == RequestStatus.PENDING && newStatus == RequestStatus.REJECTED)
                 || (current == RequestStatus.ASSIGNED && newStatus == RequestStatus.DELIVERED);
         if (!allowed) {
             throw new ConflictException("La solicitud " + id + " está en " + current + " y no puede pasar a " + newStatus);
+        }
+        if (newStatus == RequestStatus.REJECTED) {
+            request.reject(reason); // no toca el stock: todavía no había nada apartado
+            return BloodRequestResponse.from(request);
+        }
+        if (newStatus == RequestStatus.ASSIGNED) {
+            stock.reserve(request);
+        } else {
+            stock.deliver(request);
         }
         request.changeStatus(newStatus);
         return BloodRequestResponse.from(request);
@@ -70,7 +84,7 @@ public class BloodRequestService {
      * Si ya está aceptada, entregada o cancelada, da 409.
      */
     public BloodRequestResponse cancel(Long id) {
-        BloodRequest request = requests.findById(id)
+        BloodRequest request = requests.findByIdForUpdate(id)
                 .orElseThrow(() -> new NotFoundException("No existe la solicitud " + id));
         if (request.getStatus() != RequestStatus.PENDING) {
             throw new ConflictException("La solicitud " + id + " está en " + request.getStatus()

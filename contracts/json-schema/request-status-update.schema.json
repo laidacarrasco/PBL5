@@ -2,11 +2,18 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://hemonet.local/contracts/request-status-update.schema.json",
   "title": "Cambio de estado de una solicitud",
-  "description": "Lo envía el centro de donación de la provincia: aceptar (ASSIGNED) o marcar como entregada (DELIVERED).",
+  "description": "Lo envía el centro de donación de la provincia: aceptar (ASSIGNED), marcar como entregada (DELIVERED) o rechazar (REJECTED, con el motivo).",
   "type": "object",
   "required": ["status"],
   "properties": {
-    "status": { "type": "string", "enum": ["ASSIGNED", "DELIVERED"] }
+    "status": { "type": "string", "enum": ["ASSIGNED", "DELIVERED", "REJECTED"] },
+    "reason": {
+      "description": "Motivo del rechazo. Obligatorio al rechazar; no se admite en los demás cambios.",
+      "type": "string", "minLength": 3, "maxLength": 200, "pattern": "\\S"
+    }
   },
+  "if": { "required": ["status"], "properties": { "status": { "const": "REJECTED" } } },
+  "then": { "required": ["reason"] },
+  "else": { "properties": { "reason": false } },
   "additionalProperties": false
 }

@@ -25,8 +25,11 @@ export const ESB_URL = 'http://localhost:1880';
 export const RED_BELOW_DAYS = 3;
 export const ORANGE_BELOW_DAYS = 5;
 
-// Cada cuántos segundos se refresca el panel.
+// Cada cuántos segundos se refrescan las pantallas.
 export const REFRESH_SECONDS = 15;
+
+// Cuántas solicitudes se ven de golpe en las listas (el resto, con «Ver más»).
+export const ROWS_PER_PAGE = 20;
 
 export const BLOOD_GROUPS = ['O_NEG', 'O_POS', 'A_NEG', 'A_POS', 'B_NEG', 'B_POS', 'AB_NEG', 'AB_POS'];
 export const COMPONENTS = ['HEMATIES', 'PLAQUETAS', 'PLASMA'];

@@ -129,7 +129,7 @@ public class ConnectedSimulationMain {
                     }
                     if (api.changeStatus(req.getProvinceId(), req.getWebId(), "ASSIGNED") == WebApiClient.StatusResult.CONFLICT) {
                         state.alreadyHandled.incrementAndGet();
-                        System.out.printf("[ALLOCATOR] #%d ya estaba atendida o cancelada en la web%n", req.getWebId());
+                        System.out.printf("[ALLOCATOR] #%d: la web no deja aceptarla (ya atendida, cancelada o sin sangre suficiente)%n", req.getWebId());
                         continue;
                     }
                     state.assigned.incrementAndGet();

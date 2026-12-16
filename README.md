@@ -18,6 +18,8 @@ Arquitectura de referencia: [docs/arquitectura.jpg](docs/arquitectura.jpg).
 ├── integration/
 │   └── node-red/           Node-RED como ESB: registro, descubrimiento, orquestación, proxy
 ├── frontend/               Web: pantallas de Hospital, Centro de donación y Panel del Chemcyl (HTML + CSS + JS)
+├── tests/
+│   └── ui/                 Tests de interfaz con Playwright
 ├── infra/
 │   └── postgres/           Script que crea una base de datos por provincia
 ├── docs/                   Arquitectura, decisiones, registro de cambios y estado del proyecto
@@ -32,8 +34,8 @@ Historial de cambios y decisiones: [docs/registro-de-cambios.md](docs/registro-d
 
 | Pieza | Estado |
 | --- | --- |
-| center-api | Una instancia por provincia. `GET /coverage` (días que cubre el stock), `GET /stock` (JSON y XML), `GET /units`, `GET/POST /requests` (filtros por estado y hospital, validación con JSON Schema), `PUT /requests/{id}/status` (aceptar y entregar), `DELETE /requests/{id}` (cancelar), registro en Node-RED. 17 tests. |
-| frontend | `index.html`: panel del Chemcyl (semáforo por provincia y grupo, avisos, demanda real F01). `solicitudes.html`: el hospital pide sangre, ve sus solicitudes y cancela las pendientes. `centro.html`: el centro de la provincia acepta las solicitudes y las marca como entregadas. |
+| center-api | Una instancia por provincia. `GET /coverage` (días que cubre el stock), `GET /stock` (JSON y XML), `GET /units`, `GET/POST /requests` (filtros por estado y hospital, validación con JSON Schema), `PUT /requests/{id}/status` (aceptar, entregar y rechazar; mueve el stock), `DELETE /requests/{id}` (cancelar), registro en Node-RED. 70 tests. |
+| frontend | `index.html`: panel del Chemcyl (semáforo por provincia y grupo, avisos, demanda real F01). `solicitudes.html`: el hospital pide sangre, ve sus solicitudes y cancela las pendientes. `centro.html`: el centro de la provincia acepta o rechaza las solicitudes y las marca como entregadas. |
 | Node-RED | ESB: los bancos se registran solos; descubrimiento, orquestación, XML→JSON y proxy. La web pasa por aquí. Ver `integration/node-red/README.md`. |
 | os-simulation | Simulación de SO conectada: hospitales que piden y Allocator que atiende por las APIs. API de control en el 8090. 10 tests. |
 | Docker | PostgreSQL 16 (una base de datos por provincia), 9 APIs, la web, Node-RED y (con perfil) la simulación. |
@@ -94,8 +96,10 @@ Desde `frontend/`: VS Code con **Live Server**, o `python -m http.server 5500` y
 
 ```powershell
 cd services/center-api
-.\mvnw.cmd test
+.\mvnw.cmd test        # cobertura en target/site/jacoco/index.html
 ```
+
+Tests de interfaz (no necesitan Docker): ver [tests/ui/README.md](tests/ui/README.md).
 
 ## Convenciones
 

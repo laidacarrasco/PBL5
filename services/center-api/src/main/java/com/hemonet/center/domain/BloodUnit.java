@@ -30,6 +30,9 @@ public class BloodUnit {
     @Enumerated(EnumType.STRING)
     private UnitStatus status;
 
+    /** Solicitud para la que está apartada o con la que salió; null si está libre. */
+    private Long requestId;
+
     protected BloodUnit() {
         // requerido por JPA
     }
@@ -41,9 +44,29 @@ public class BloodUnit {
         this.status = UnitStatus.AVAILABLE;
     }
 
+    /** El último día de la fecha de caducidad todavía se puede usar. */
+    public boolean isExpired(LocalDate today) {
+        return expiryDate.isBefore(today);
+    }
+
+    public void reserveFor(Long requestId) {
+        this.status = UnitStatus.RESERVED;
+        this.requestId = requestId;
+    }
+
+    public void deliver() {
+        this.status = UnitStatus.DELIVERED;
+    }
+
+    public void discardAsExpired() {
+        this.status = UnitStatus.EXPIRED;
+        this.requestId = null;
+    }
+
     public Long getId() { return id; }
     public BloodGroup getBloodGroup() { return bloodGroup; }
     public Component getComponent() { return component; }
     public LocalDate getExpiryDate() { return expiryDate; }
     public UnitStatus getStatus() { return status; }
+    public Long getRequestId() { return requestId; }
 }

@@ -36,6 +36,9 @@ public class BloodRequest {
 
     private Instant createdAt;
 
+    /** Por qué la rechazó el centro; null si no está rechazada. */
+    private String rejectionReason;
+
     protected BloodRequest() {
         // requerido por JPA
     }
@@ -55,6 +58,11 @@ public class BloodRequest {
         this.status = newStatus;
     }
 
+    public void reject(String reason) {
+        this.status = RequestStatus.REJECTED;
+        this.rejectionReason = reason;
+    }
+
     public Long getId() { return id; }
     public String getHospital() { return hospital; }
     public BloodGroup getBloodGroup() { return bloodGroup; }
@@ -63,4 +71,5 @@ public class BloodRequest {
     public boolean isUrgent() { return urgent; }
     public RequestStatus getStatus() { return status; }
     public Instant getCreatedAt() { return createdAt; }
+    public String getRejectionReason() { return rejectionReason; }
 }

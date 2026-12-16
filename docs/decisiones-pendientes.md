@@ -63,6 +63,7 @@ El detalle de cada cambio está en [registro-de-cambios.md](registro-de-cambios.
    las guarda a través de la API del centro (`POST /forecasts`) en una tabla de PostgreSQL. La web las enseña en
    una sección «Predicción», junto al stock actual. Falta saber con la parte de IA: qué predice (por día o
    semana, por provincia o centro, por grupo y componente) y en qué formato lo devuelve.
+   **Parado (16/12):** el modelo de IA todavía no está desarrollado.
 
 ## Campañas (14/12)
 
@@ -81,8 +82,9 @@ El detalle de cada cambio está en [registro-de-cambios.md](registro-de-cambios.
 
 12. **Qué puede hacer el centro con una solicitud.** Hecho: el centro de la provincia la acepta
     (`PENDING → ASSIGNED`) y la marca como entregada (`ASSIGNED → DELIVERED`) con `PUT /requests/{id}/status`.
-    Por decidir: si puede **rechazarla** y si al aceptarla se **descuentan las unidades del stock** (ligado al punto 4, Allocate).
-    Mientras no se decida, el stock de ejemplo no baja al entregar.
+    **Propuesta aplicada (revisar, 16/12; aceptada por Laida):** al aceptar se apartan las bolsas y al entregar salen del
+    stock; sin bolsas suficientes no se puede aceptar (409); y el centro puede rechazar una pendiente con un motivo, que
+    ve el hospital. Una ya aceptada no se puede rechazar ni cancelar.
 13. **Reparto de la demanda simulada entre hospitales.** Predecimos por provincia; las solicitudes son por hospital
     y su suma por provincia es la demanda real. En la simulación hay que generar las solicitudes de cada hospital
     de forma que sumen la demanda simulada de la provincia. Por decidir: cómo repartirla entre los hospitales de
@@ -107,3 +109,55 @@ El detalle de cada cambio está en [registro-de-cambios.md](registro-de-cambios.
     Confirmar con quien lleva SO que encaja con lo que quiere enseñar.
 19. **La carpeta `integration/node-red` se monta en Node-RED**: lo que se guarde en el editor queda en
     `flows.json` del repo. Ojo: dos personas editando flujos a la vez se pisan; mejor que lo lleve una.
+
+## Revisión del código (16/12, tarde)
+
+20. **Las unidades caducadas cuentan como disponibles.** `GET /stock` y `GET /coverage` cuentan todas las unidades en
+    estado `AVAILABLE` sin mirar la fecha de caducidad, y nada las cambia de estado. Las plaquetas de ejemplo
+    caducan como mucho 7 días después de crear la base de datos; a partir de ahí el semáforo enseña días de
+    cobertura que no existen.
+    **Propuesta aplicada (revisar, 16/12; aceptada por Laida): opción b**, reponiendo hasta el nivel inicial cada vez que
+    arranca la API. Opciones que había:
+    - *a) No contarlas al calcular.* Cambio pequeño y correcto, pero como nadie repone el stock de ejemplo, las
+      plaquetas quedarían a 0 a la semana.
+    - *b) Lo mismo, y reponer el stock de ejemplo al arrancar.* La demo siempre tiene datos, pero hay que decidir
+      cuánto se repone (sigue siendo stock inventado).
+    - *c) Esperar a decidir el punto 12* y hacer juntos el descuento de stock, la caducidad y la reposición.
+21. **Propuesta aplicada (revisar):** tests de interfaz con Playwright en `tests/ui` (la rúbrica admite Playwright o
+    Selenium), y bloqueo de la fila en la base de datos para que una solicitud no se pueda aceptar y cancelar a la vez.
+
+## Usuarios y permisos (16/12, tarde)
+
+22. **Login y permisos por tipo de usuario.** Laida señala que no todos los usuarios deben poder hacer lo mismo. Ahora
+    no hay login: cualquiera puede usar cualquier pantalla y llamar a cualquier API.
+
+    Permisos propuestos (por confirmar):
+
+    | Usuario | Puede | No puede |
+    | --- | --- | --- |
+    | Hospital | Pedir, ver y cancelar **sus** solicitudes | Aceptar, entregar o ver las de otros hospitales |
+    | Centro de donación | Ver las solicitudes y el stock de **su** provincia, aceptar y entregar | Actuar en otra provincia o pedir |
+    | Chemcyl | Ver toda CyL (y decidir las campañas, punto 11) | Por decidir: ¿solo ve, o también acepta? |
+
+    Cómo hacerlo:
+    - *a) Servicio de login aparte (`services/auth-api`) que da un token (JWT), y cada API comprueba el token.* Es la
+      única que protege de verdad las APIs, y suma un servicio. Es la que más trabajo lleva: hay que cambiar también
+      Node-RED (que reenvíe el token) y la simulación de SO (que necesita su propio usuario).
+    - *b) Comprobar los permisos solo en Node-RED.* Menos trabajo y más peso en el ESB, pero los puertos 8101–8109
+      seguirían abiertos sin control, y pone reglas de negocio en Node-RED.
+    - *c) Solo elegir el usuario en la web y ocultar lo demás.* Muy rápido, pero no es seguridad.
+
+## Mejoras de pantalla (16/12, tarde) · Propuesta aplicada (revisar)
+
+23. **Detalles elegidos al mejorar las pantallas:** el título del panel habla de «ahora» hasta que haya predicción; el
+    centro atiende por urgencia y orden de llegada; y las listas enseñan 20 solicitudes de golpe.
+
+## Reposición del stock (16/12, tarde)
+
+24. **Cómo entra sangre nueva mientras todo está en marcha.** Ahora el stock baja de verdad, pero solo se repone al reiniciar
+    las APIs. Con la simulación de SO encendida (unas 840 bolsas por hora) las cerca de 1.600 bolsas de ejemplo empiezan a
+    faltar pronto, primero en los grupos raros. Opciones:
+    - *a) `POST /units`: registrar donaciones*, y que las cree el hilo Replenisher de la simulación. Es lo más real y encaja
+      con SO, pero hay que decidir cuánto se dona y quién lo registra en la web.
+    - *b) Que cada API reponga sola cada cierto tiempo.* Muy simple, pero el stock crece sin que se vea por qué.
+    - *c) Dejarlo así* y reiniciar antes de cada demo: `docker compose restart`.

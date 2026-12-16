@@ -25,7 +25,7 @@
     <div class="title-row">
         <div>
             <h1>Solicitudes recibidas</h1>
-            <p class="muted">Lo que han pedido los hospitales de la provincia. El centro acepta la solicitud y, cuando la sangre sale, la marca como entregada.</p>
+            <p class="muted">Lo que han pedido los hospitales de la provincia. Al aceptar una solicitud se apartan sus bolsas; cuando la sangre sale, se marca como entregada.</p>
         </div>
         <label class="field">Centro
             <select id="center-select"></select>
@@ -35,7 +35,7 @@
     <section class="kpis" aria-label="Resumen del centro">
         <div class="kpi"><div class="kpi-label">Pendientes de aceptar</div><div class="kpi-value" id="kpi-pending"></div><div class="kpi-note" id="kpi-pending-note"></div></div>
         <div class="kpi"><div class="kpi-label">Aceptadas, sin entregar</div><div class="kpi-value" id="kpi-assigned"></div><div class="kpi-note">Esperando salida</div></div>
-        <div class="kpi"><div class="kpi-label">Combinaciones en rojo</div><div class="kpi-value danger" id="kpi-red"></div><div class="kpi-note" id="kpi-red-note"></div></div>
+        <div class="kpi"><div class="kpi-label">Semáforos en rojo</div><div class="kpi-value danger" id="kpi-red"></div><div class="kpi-note" id="kpi-red-note"></div></div>
     </section>
 
     <div class="row">
@@ -49,6 +49,7 @@
                             <option value="PENDING">Pendientes</option>
                             <option value="ASSIGNED">Aceptadas</option>
                             <option value="DELIVERED">Entregadas</option>
+                            <option value="REJECTED">Rechazadas</option>
                             <option value="CANCELLED">Canceladas por el hospital</option>
                             <option value="">Todas</option>
                         </select>
@@ -60,7 +61,7 @@
             <div class="table-wrap">
                 <table class="list" id="requests-table">
                     <thead>
-                    <tr><th scope="col">#</th><th scope="col">Hospital</th><th scope="col">Grupo</th><th scope="col">Componente</th><th scope="col">Unidades</th><th scope="col">Urgente</th><th scope="col">Estado</th><th scope="col">Fecha</th><th scope="col">Acción</th></tr>
+                    <tr><th scope="col">#</th><th scope="col">Hospital</th><th scope="col">Grupo</th><th scope="col">Componente</th><th scope="col">Pide</th><th scope="col">En stock</th><th scope="col">Urgente</th><th scope="col">Estado</th><th scope="col">Fecha</th><th scope="col">Acción</th></tr>
                     </thead>
                     <tbody></tbody>
                 </table>
@@ -69,10 +70,24 @@
 
         <aside class="card side" aria-labelledby="stock-title">
             <h2 id="stock-title">Lo más ajustado de este centro</h2>
-            <p class="muted small">Días de cobertura = unidades disponibles / demanda diaria (F01 2025 × F16). El stock es de ejemplo.</p>
+            <p class="muted small">Días que dura la sangre si se gasta al ritmo habitual. El stock es de ejemplo.</p>
             <div class="alerts" id="tight-list"></div>
         </aside>
     </div>
 </main>
+
+<dialog id="reject-dialog" aria-labelledby="reject-title">
+    <form id="reject-form" class="form">
+        <h2 id="reject-title">Rechazar solicitud</h2>
+        <p class="muted small" id="reject-summary"></p>
+        <label class="field">Motivo (lo verá el hospital)
+            <input name="reason" required minlength="3" maxlength="200" autocomplete="off">
+        </label>
+        <div class="actions">
+            <button type="button" class="btn-secondary" id="reject-close">Volver</button>
+            <button type="submit" class="btn-primary">Rechazar solicitud</button>
+        </div>
+    </form>
+</dialog>
 </body>
 </html>
